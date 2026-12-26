@@ -135,7 +135,7 @@ export default function SettingsScreen() {
         `🤲 Duas Recited: ${activity.duas?.monthRecitations || 0} recitations (${activity.duas?.totalSaved || 0} bookmarked)\n` +
         `🌙 Fasts Logged: ${activity.fasting?.monthFastsCount || 0} days this month (${activity.fasting?.currentStreak || 0}d streak)\n` +
         `✨ Daily Amal Completed: ${activity.amal?.monthlyEstimatedCompletions || 0} deeds done\n\n` +
-        `Tracked privately on device via Pasted-Perfect App.`;
+        `Tracked privately on device via Salah Times.`;
 
       await Share.share({
         message,
@@ -171,7 +171,7 @@ export default function SettingsScreen() {
   const isSelectedThisMonth = selectedMonth.isSame(moment(), "month");
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <StatusBar style="dark" backgroundColor={Colors.background} />
 
       {/* Screen Header */}

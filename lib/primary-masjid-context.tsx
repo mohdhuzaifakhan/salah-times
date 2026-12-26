@@ -13,10 +13,16 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
-import { QueryDocumentSnapshot } from "firebase/firestore";
-import { Masjid } from "./types";
+import { doc, onSnapshot, QueryDocumentSnapshot } from "firebase/firestore";
+import { db } from "./firebaseConfig";
+import { Masjid, PRAYER_NAMES, Timetable } from "./types";
 import { getAllMasjids, getPrimaryMasjidId, getCachedPrimaryMasjid, getMasjidById, savePrimaryMasjidId, getMasjidsPaginated } from "./store";
-import { schedulePrimaryMasjidNotifications, refreshPrimaryMasjidNotifications, setupForegroundPrayerWatcher } from "./notifications";
+import {
+  schedulePrimaryMasjidNotifications,
+  refreshPrimaryMasjidNotifications,
+  setupForegroundPrayerWatcher,
+  sendTimetableUpdatedNotification,
+} from "./notifications";
 import { showCustomAlert } from "./custom-alert";
 import { useLocation } from "./location-context";
 
@@ -158,6 +164,47 @@ export const PrimaryMasjidProvider: React.FC<{ children: React.ReactNode }> = ({
     const cleanup = setupForegroundPrayerWatcher(() => primaryMasjidRef.current);
     return () => cleanup();
   }, []);
+
+  // Real-time Firestore listener: detect when the Primary Masjid admin changes prayer times,
+  // auto-reschedule alarms, update cache, and notify the user immediately.
+  useEffect(() => {
+    if (!primaryMasjidId) return;
+
+    const masjidDocRef = doc(db, "masjids", primaryMasjidId);
+    const unsubscribe = onSnapshot(
+      masjidDocRef,
+      (snapshot) => {
+        if (!snapshot.exists()) return;
+        const incoming = snapshot.data() as Masjid;
+        const prev = primaryMasjidRef.current;
+
+        if (prev && prev.id === incoming.id && prev.timetable && incoming.timetable) {
+          const changedList: string[] = [];
+          const keys = Object.keys(PRAYER_NAMES) as (keyof Timetable)[];
+          for (const key of keys) {
+            const oldVal = (prev.timetable[key] || "").trim();
+            const newVal = (incoming.timetable[key] || "").trim();
+            if (oldVal !== newVal && newVal !== "") {
+              const label = PRAYER_NAMES[key];
+              changedList.push(oldVal ? `${label}: ${oldVal} → ${newVal}` : `${label}: ${newVal}`);
+            }
+          }
+
+          if (changedList.length > 0) {
+            setPrimaryMasjid(incoming);
+            void savePrimaryMasjidId(incoming.id, incoming);
+            void schedulePrimaryMasjidNotifications(incoming);
+            void sendTimetableUpdatedNotification(incoming.name, changedList);
+          }
+        }
+      },
+      (err) => {
+        console.warn("[PrimaryMasjid] Real-time timetable watch error:", err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [primaryMasjidId]);
 
   const selectPrimaryMasjid = async (masjidId: string) => {
     try {

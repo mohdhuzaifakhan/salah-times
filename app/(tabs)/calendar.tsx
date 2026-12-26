@@ -121,7 +121,7 @@ export default function IslamicCalendarScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <StatusBar style="dark" backgroundColor={Colors.background} />
 
       {/* Screen Header */}

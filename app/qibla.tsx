@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,10 @@ import {
   TouchableOpacity,
   Animated,
   Platform,
+  Modal,
+  Pressable,
+  Linking,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -13,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Location from "expo-location";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import Svg, {
   Circle,
   Path,
@@ -21,16 +26,49 @@ import Svg, {
   Text as SvgText,
   Rect,
   Defs,
-  LinearGradient,
+  LinearGradient as SvgLinearGradient,
   Stop,
 } from "react-native-svg";
-import Colors from "@/constants/colors";
 import { useLocation } from "@/lib/location-context";
+import { getCoordsForCity } from "@/lib/prayer-calculation";
 
 // Kaaba Coordinates in Makkah, Saudi Arabia
 const KAABA_LAT = 21.422487;
 const KAABA_LNG = 39.826206;
 
+// Flat HD Brand Palette (matches redesigned Home screen, zero shadows)
+const HD = {
+  tealDeep: "#053B3D",
+  tealRich: "#095456",
+  tealPrimary: "#0D7377",
+  tealBright: "#14A3A8",
+  tealSoft: "#E6F4F4",
+  tealBorder: "#B8DCDE",
+  goldDeep: "#B88924",
+  gold: "#D4A843",
+  goldBright: "#EED082",
+  goldSoft: "#FDF6E3",
+  goldBorder: "#F0DFB0",
+  emerald: "#059669",
+  emeraldSoft: "#ECFDF5",
+  emeraldBorder: "#A7F3D0",
+  amber: "#D97706",
+  amberSoft: "#FFF7ED",
+  amberBorder: "#FED7AA",
+  ink: "#102420",
+  inkMuted: "#4A605B",
+  inkSubtle: "#7A908A",
+  surface: "#FFFFFF",
+  canvas: "#F7FAF8",
+  cardBorder: "rgba(9, 84, 86, 0.12)",
+};
+
+const COMPASS_SIZE = 284;
+const CENTER = COMPASS_SIZE / 2;
+
+type LocationSource = "gps" | "city" | "default";
+
+/** Great-circle initial bearing from (lat, lng) to the Kaaba (0°–359°). */
 function calculateQiblaAngle(lat: number, lng: number): number {
   const phiK = (KAABA_LAT * Math.PI) / 180.0;
   const lambdaK = (KAABA_LNG * Math.PI) / 180.0;
@@ -40,12 +78,13 @@ function calculateQiblaAngle(lat: number, lng: number): number {
   const y = Math.sin(lambdaK - lambda);
   const x =
     Math.cos(phi) * Math.tan(phiK) - Math.sin(phi) * Math.cos(lambdaK - lambda);
-  let qibla = (Math.atan2(y, x) * 180.0) / Math.PI;
-  return Math.round((qibla + 360) % 360);
+  const bearing = (Math.atan2(y, x) * 180.0) / Math.PI;
+  return (Math.round(bearing) + 360) % 360;
 }
 
+/** Haversine distance in km from (lat, lng) to the Kaaba. */
 function calculateDistanceToKaaba(lat: number, lng: number): number {
-  const R = 6371; // Earth radius in km
+  const R = 6371;
   const dLat = ((KAABA_LAT - lat) * Math.PI) / 180;
   const dLon = ((KAABA_LNG - lng) * Math.PI) / 180;
   const a =
@@ -55,310 +94,617 @@ function calculateDistanceToKaaba(lat: number, lng: number): number {
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Math.round(R * c * 10) / 10;
+  return Math.round(R * c);
+}
+
+/** Convert 0–359 heading to 8-point cardinal label. */
+function getCardinalLabel(deg: number): string {
+  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
+
+/** Shortest signed angle from `from` to `to` in range [-180, 180]. */
+function getSignedAngleDiff(from: number, to: number): number {
+  return ((to - from + 540) % 360) - 180;
 }
 
 export default function QiblaScreen() {
   const insets = useSafeAreaInsets();
+  const { selectedCity, selectedState } = useLocation();
+
+  const initialCoords = useMemo(() => getCoordsForCity(selectedCity), [selectedCity]);
+
   const [deviceHeading, setDeviceHeading] = useState(0);
-  const [qiblaAngle, setQiblaAngle] = useState(267); // default 267° for South Asia / Rampur
-  const [distanceKm, setDistanceKm] = useState(3995.8);
-  const [isFacingQibla, setIsFacingQibla] = useState(false);
+  const [qiblaAngle, setQiblaAngle] = useState(() =>
+    calculateQiblaAngle(initialCoords.lat, initialCoords.lng)
+  );
+  const [distanceKm, setDistanceKm] = useState(() =>
+    calculateDistanceToKaaba(initialCoords.lat, initialCoords.lng)
+  );
+  const [coords, setCoords] = useState<{ lat: number; lng: number }>({
+    lat: initialCoords.lat,
+    lng: initialCoords.lng,
+  });
+  const [locationSource, setLocationSource] = useState<LocationSource>(
+    selectedCity && selectedCity !== "All Cities" ? "city" : "default"
+  );
+  const [permissionStatus, setPermissionStatus] = useState<
+    "checking" | "granted" | "denied" | "error"
+  >("checking");
+  const [sensorAccuracy, setSensorAccuracy] = useState<number>(3);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [hasCompassSensor, setHasCompassSensor] = useState(true);
+  const [calibrationModalVisible, setCalibrationModalVisible] = useState(false);
+
+  // Smooth continuous angle (prevents 359° -> 0° spin glitch)
   const headingAnim = useRef(new Animated.Value(0)).current;
+  const cumulativeHeadingRef = useRef(0);
+  const lastHeadingRef = useRef<number | null>(null);
+  const headingSubRef = useRef<Location.LocationSubscription | null>(null);
   const hasVibratedRef = useRef(false);
+  const isMountedRef = useRef(true);
 
-  useEffect(() => {
-    let headingSubscription: Location.LocationSubscription | null = null;
-
-    async function initCompass() {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status === "granted") {
-          const loc = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          }).catch(() => null);
-
-          if (loc?.coords) {
-            const angle = calculateQiblaAngle(loc.coords.latitude, loc.coords.longitude);
-            const dist = calculateDistanceToKaaba(loc.coords.latitude, loc.coords.longitude);
-            setQiblaAngle(angle);
-            setDistanceKm(dist);
-          }
-
-          headingSubscription = await Location.watchHeadingAsync((headingData) => {
-            const heading = Math.round(headingData.trueHeading ?? headingData.magHeading ?? 0);
-            setDeviceHeading(heading);
-
-            Animated.timing(headingAnim, {
-              toValue: heading,
-              duration: 150,
-              useNativeDriver: true,
-            }).start();
-          });
-        }
-      } catch (e) {
-        console.warn("Compass watch error:", e);
-      }
-    }
-
-    void initCompass();
-
-    return () => {
-      if (headingSubscription) {
-        headingSubscription.remove();
-      }
-    };
+  const applyCoordinates = useCallback((lat: number, lng: number, source: LocationSource) => {
+    if (!isMountedRef.current) return;
+    setCoords({ lat, lng });
+    setQiblaAngle(calculateQiblaAngle(lat, lng));
+    setDistanceKm(calculateDistanceToKaaba(lat, lng));
+    setLocationSource(source);
   }, []);
 
-  // Check if device is facing within +/- 4 degrees of Qibla
-  const diff = Math.abs((deviceHeading - qiblaAngle + 360) % 360);
-  const facing = diff <= 4 || diff >= 356;
+  const stopCompassWatch = useCallback(() => {
+    if (headingSubRef.current) {
+      headingSubRef.current.remove();
+      headingSubRef.current = null;
+    }
+  }, []);
+
+  const startCompassAndLocation = useCallback(
+    async (isManualRefresh = false) => {
+      if (isManualRefresh) setIsRefreshing(true);
+      stopCompassWatch();
+
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (!isMountedRef.current) return;
+
+        if (status !== "granted") {
+          setPermissionStatus("denied");
+          const fallback = getCoordsForCity(selectedCity);
+          applyCoordinates(
+            fallback.lat,
+            fallback.lng,
+            selectedCity && selectedCity !== "All Cities" ? "city" : "default"
+          );
+          return;
+        }
+
+        setPermissionStatus("granted");
+
+        // 1. Instant cached GPS fix if available
+        try {
+          const lastKnown = await Location.getLastKnownPositionAsync({});
+          if (lastKnown?.coords) {
+            applyCoordinates(lastKnown.coords.latitude, lastKnown.coords.longitude, "gps");
+          }
+        } catch {
+          // Ignore last-known failure and proceed to live fix
+        }
+
+        // 2. Start live heading watcher (handles trueHeading === -1 properly!)
+        try {
+          headingSubRef.current = await Location.watchHeadingAsync((headingData) => {
+            if (!isMountedRef.current) return;
+
+            const rawHeading =
+              typeof headingData.trueHeading === "number" && headingData.trueHeading >= 0
+                ? headingData.trueHeading
+                : headingData.magHeading;
+
+            if (typeof rawHeading !== "number" || isNaN(rawHeading)) return;
+
+            const normalized = ((rawHeading % 360) + 360) % 360;
+            const rounded = Math.round(normalized);
+            setDeviceHeading(rounded);
+
+            if (typeof headingData.accuracy === "number") {
+              setSensorAccuracy(headingData.accuracy);
+            }
+
+            if (lastHeadingRef.current === null) {
+              lastHeadingRef.current = normalized;
+              cumulativeHeadingRef.current = normalized;
+              headingAnim.setValue(normalized);
+            } else {
+              const delta = getSignedAngleDiff(lastHeadingRef.current, normalized);
+              // Ignore tiny jitter under 0.6°
+              if (Math.abs(delta) >= 0.6) {
+                lastHeadingRef.current = normalized;
+                cumulativeHeadingRef.current += delta;
+                Animated.timing(headingAnim, {
+                  toValue: cumulativeHeadingRef.current,
+                  duration: 120,
+                  useNativeDriver: true,
+                }).start();
+              }
+            }
+          });
+          setHasCompassSensor(true);
+        } catch (compassErr) {
+          console.warn("Heading sensor unavailable:", compassErr);
+          if (isMountedRef.current) setHasCompassSensor(false);
+        }
+
+        // 3. Fetch accurate current GPS position in background
+        try {
+          const currentPos = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          if (currentPos?.coords) {
+            applyCoordinates(currentPos.coords.latitude, currentPos.coords.longitude, "gps");
+          }
+        } catch {
+          // Keep last-known or city fallback
+        }
+      } catch (err) {
+        console.warn("Qibla initialization error:", err);
+        if (isMountedRef.current) {
+          setPermissionStatus("error");
+        }
+      } finally {
+        if (isMountedRef.current) setIsRefreshing(false);
+      }
+    },
+    [applyCoordinates, selectedCity, stopCompassWatch, headingAnim]
+  );
 
   useEffect(() => {
-    setIsFacingQibla(facing);
-    if (facing && !hasVibratedRef.current) {
+    isMountedRef.current = true;
+    void startCompassAndLocation(false);
+    return () => {
+      isMountedRef.current = false;
+      stopCompassWatch();
+    };
+  }, [startCompassAndLocation, stopCompassWatch]);
+
+  // Alignment calculation (within ±5°)
+  const signedDelta = getSignedAngleDiff(deviceHeading, qiblaAngle);
+  const absDelta = Math.abs(signedDelta);
+  const isFacingQibla = hasCompassSensor && permissionStatus === "granted" && absDelta <= 5;
+
+  // Trigger a single haptic pulse when aligning with Qibla
+  useEffect(() => {
+    if (isFacingQibla && !hasVibratedRef.current) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       hasVibratedRef.current = true;
-    } else if (!facing) {
+    } else if (!isFacingQibla) {
       hasVibratedRef.current = false;
     }
-  }, [facing]);
+  }, [isFacingQibla]);
 
-  // Relative rotation of compass dial: needle points north when heading=0
+  // Unclamped interpolation so continuous cumulative rotation never jumps
   const compassRotate = headingAnim.interpolate({
-    inputRange: [0, 360],
-    outputRange: ["0deg", "-360deg"],
+    inputRange: [-360, 360],
+    outputRange: ["360deg", "-360deg"],
   });
 
+  const isLowAccuracy = sensorAccuracy >= 0 && sensorAccuracy <= 1;
+  const formattedDistance = distanceKm.toLocaleString("en-US");
+  const locationLabel =
+    locationSource === "gps"
+      ? "Live GPS"
+      : locationSource === "city" && selectedCity
+      ? selectedCity
+      : "Default Area";
+
+  const statusText = (() => {
+    if (permissionStatus === "denied") {
+      return "Enable location for live compass";
+    }
+    if (!hasCompassSensor) {
+      return `Point phone to ${qiblaAngle}° (${getCardinalLabel(qiblaAngle)})`;
+    }
+    if (isFacingQibla) {
+      return "Aligned with Qibla";
+    }
+    const dir = signedDelta > 0 ? "right" : "left";
+    return `Turn ${Math.round(absDelta)}° ${dir} to Qibla`;
+  })();
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" backgroundColor={Colors.background} />
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <StatusBar style="dark" backgroundColor={HD.canvas} />
 
       {/* Top Header */}
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.backBtn}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          style={styles.headerIconBtn}
+          activeOpacity={0.75}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={24} color={Colors.text} />
+          <Ionicons name="chevron-back" size={22} color={HD.ink} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Qibla</Text>
-        <TouchableOpacity
-          onPress={() => router.push("/(tabs)/settings")}
-          style={styles.settingsBtn}
-        >
-          <Ionicons name="settings-outline" size={20} color={Colors.text} />
-        </TouchableOpacity>
-      </View>
 
-      {/* Makkah Map Distance Card */}
-      <View style={styles.mapCard}>
-        {/* World Map SVG Graphic Silhouette */}
-        <Svg width="100%" height={90} viewBox="0 0 320 90">
-          <Defs>
-            <LinearGradient id="mapCardGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <Stop offset="0%" stopColor="#F0F8F4" />
-              <Stop offset="100%" stopColor="#E6F4ED" />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="320" height="90" rx="16" fill="url(#mapCardGrad)" />
-
-          {/* World map stylized landmass silhouettes */}
-          <Path
-            d="M 20 25 Q 35 15, 60 22 Q 80 18, 95 35 Q 85 55, 65 50 Q 40 60, 20 40 Z"
-            fill="#D5ECE0"
-          />
-          <Path
-            d="M 120 20 Q 150 15, 175 25 Q 190 35, 170 60 Q 140 65, 125 45 Z"
-            fill="#D5ECE0"
-          />
-          <Path
-            d="M 210 22 Q 240 18, 270 30 Q 285 50, 260 70 Q 230 65, 215 45 Z"
-            fill="#D5ECE0"
-          />
-
-          {/* Dotted green trajectory line from User location to Kaaba */}
-          <Path
-            d="M 75 50 Q 170 30, 260 38"
-            stroke={Colors.primary}
-            strokeWidth="2.5"
-            strokeDasharray="4 4"
-            fill="none"
-          />
-
-          {/* Origin ping (User position) */}
-          <Circle cx="75" cy="50" r="5" fill={Colors.primary} />
-          <Circle cx="75" cy="50" r="2.5" fill="#FFFFFF" />
-        </Svg>
-
-        {/* Floating Distance Badge on left */}
-        <View style={styles.distanceBadge}>
-          <Text style={styles.distanceValue}>{distanceKm} km</Text>
-          <Text style={styles.distanceLabel}>to Makkah</Text>
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.headerTitle}>Qibla Compass</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>
+            {locationSource === "gps"
+              ? `${coords.lat.toFixed(3)}°, ${coords.lng.toFixed(3)}°`
+              : `${selectedCity || "Rampur"}${selectedState && selectedState !== "All States" ? `, ${selectedState}` : ""}`}
+          </Text>
         </View>
 
-        {/* Kaaba Vector Icon on right */}
-        <View style={styles.kaabaIconBadge}>
-          <Svg width={32} height={32} viewBox="0 0 32 32">
-            <Rect width="32" height="32" rx="6" fill="#151E22" />
-            <Rect x="0" y="7" width="32" height="4" fill="#D4A843" />
-            <Rect x="12" y="16" width="8" height="16" rx="2" fill="#D4A843" />
+        <View style={styles.headerRightRow}>
+          <TouchableOpacity
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setCalibrationModalVisible(true);
+            }}
+            style={styles.headerIconBtn}
+            activeOpacity={0.75}
+          >
+            <Ionicons
+              name="infinite"
+              size={19}
+              color={isLowAccuracy ? HD.amber : HD.tealPrimary}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              void startCompassAndLocation(true);
+            }}
+            style={styles.headerIconBtn}
+            activeOpacity={0.75}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? (
+              <ActivityIndicator size="small" color={HD.tealPrimary} />
+            ) : (
+              <Ionicons name="refresh" size={19} color={HD.tealPrimary} />
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Unified HD Makkah Distance Card */}
+      <LinearGradient
+        colors={[HD.tealBright, HD.tealPrimary, HD.tealDeep]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.heroBanner}
+      >
+        <View style={styles.heroBgDecor} pointerEvents="none">
+          <Svg width={200} height={110} viewBox="0 0 200 110">
+            <Path
+              d="M 10 85 Q 95 20, 180 42"
+              stroke={HD.goldBright}
+              strokeOpacity="0.45"
+              strokeWidth="1.8"
+              strokeDasharray="4 4"
+              fill="none"
+            />
+            <Circle cx="10" cy="85" r="4.5" fill="#FFFFFF" fillOpacity="0.85" />
+            <Circle cx="180" cy="42" r="22" stroke="#FFFFFF" strokeOpacity="0.08" strokeWidth="1.5" fill="none" />
+            <Circle cx="180" cy="42" r="36" stroke={HD.goldBright} strokeOpacity="0.12" strokeWidth="1.2" fill="none" />
           </Svg>
         </View>
-      </View>
 
-      {/* Main Compass Area */}
+        <View style={styles.heroLeft}>
+          <View style={styles.sourcePill}>
+            <View
+              style={[
+                styles.sourceDot,
+                { backgroundColor: locationSource === "gps" ? "#34D399" : HD.goldBright },
+              ]}
+            />
+            <Text style={styles.sourcePillText}>{locationLabel}</Text>
+          </View>
+          <Text style={styles.distanceValue}>{formattedDistance} km</Text>
+          <Text style={styles.distanceLabel}>Distance to Masjid al-Haram, Makkah</Text>
+        </View>
+
+        <View style={styles.kaabaHeroBadge}>
+          <Svg width={36} height={36} viewBox="0 0 36 36">
+            <Rect width="36" height="36" rx="8" fill="#131B1E" />
+            <Rect x="0" y="8" width="36" height="4.5" fill={HD.gold} />
+            <Rect x="14" y="18" width="8" height="18" rx="1.5" fill={HD.goldBright} />
+          </Svg>
+        </View>
+      </LinearGradient>
+
+      {/* Permission Warning Banner (only if denied) */}
+      {permissionStatus === "denied" && (
+        <View style={styles.permBanner}>
+          <Ionicons name="location-outline" size={18} color={HD.amber} />
+          <Text style={styles.permBannerText}>
+            Showing estimate for {selectedCity || "default area"}. Grant location for live compass.
+          </Text>
+          <TouchableOpacity
+            onPress={() => void Linking.openSettings()}
+            style={styles.permSettingsBtn}
+          >
+            <Text style={styles.permSettingsBtnText}>Settings</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Main Compass Section */}
       <View style={styles.compassSection}>
-        <Animated.View
+        {/* Fixed Top Target Pointer (represents the top of your phone) */}
+        <View style={styles.topPointerWrap}>
+          <View
+            style={[
+              styles.topPointerPill,
+              isFacingQibla && styles.topPointerPillAligned,
+            ]}
+          >
+            <Ionicons
+              name={isFacingQibla ? "checkmark" : "caret-down"}
+              size={14}
+              color={isFacingQibla ? "#FFFFFF" : HD.goldDeep}
+            />
+          </View>
+        </View>
+
+        {/* Outer Static Frame Ring */}
+        <View
           style={[
-            styles.compassDialWrap,
-            { transform: [{ rotate: compassRotate }] },
+            styles.compassFrame,
+            isFacingQibla && styles.compassFrameAligned,
           ]}
         >
-          <Svg width={270} height={270} viewBox="0 0 270 270">
-            <Defs>
-              <LinearGradient id="outerDialGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor="#14A3A8" />
-                <Stop offset="100%" stopColor="#0D7377" />
-              </LinearGradient>
-            </Defs>
+          {/* Rotating Dial */}
+          <Animated.View
+            style={[
+              styles.compassDialWrap,
+              { transform: [{ rotate: compassRotate }] },
+            ]}
+          >
+            <Svg width={COMPASS_SIZE} height={COMPASS_SIZE} viewBox={`0 0 ${COMPASS_SIZE} ${COMPASS_SIZE}`}>
+              <Defs>
+                <SvgLinearGradient id="dialRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <Stop offset="0%" stopColor={isFacingQibla ? HD.emerald : HD.tealBright} />
+                  <Stop offset="100%" stopColor={isFacingQibla ? "#047857" : HD.tealRich} />
+                </SvgLinearGradient>
+              </Defs>
 
-            {/* Outer Green Ring */}
-            <Circle
-              cx="135"
-              cy="135"
-              r="128"
-              stroke="url(#outerDialGrad)"
-              strokeWidth="6"
-              fill="#FFFFFF"
-            />
-            <Circle cx="135" cy="135" r="121" stroke="#E2EBE5" strokeWidth="1.5" fill="none" />
+              {/* Dial Base */}
+              <Circle
+                cx={CENTER}
+                cy={CENTER}
+                r={CENTER - 6}
+                stroke="url(#dialRingGrad)"
+                strokeWidth="4"
+                fill={HD.surface}
+              />
+              <Circle
+                cx={CENTER}
+                cy={CENTER}
+                r={CENTER - 16}
+                stroke="#E4ECEA"
+                strokeWidth="1"
+                fill="none"
+              />
 
-            {/* Degree Tick Marks */}
-            {Array.from({ length: 72 }).map((_, i) => {
-              const angle = i * 5;
-              const isMajor = angle % 30 === 0;
-              const rad = (angle * Math.PI) / 180;
-              const r1 = 118;
-              const r2 = isMajor ? 108 : 113;
-              const x1 = 135 + r1 * Math.sin(rad);
-              const y1 = 135 - r1 * Math.cos(rad);
-              const x2 = 135 + r2 * Math.sin(rad);
-              const y2 = 135 - r2 * Math.cos(rad);
-              return (
+              {/* Degree Tick Marks (every 5°) */}
+              {Array.from({ length: 72 }).map((_, i) => {
+                const angle = i * 5;
+                const isCardinal = angle % 90 === 0;
+                const isMajor = angle % 30 === 0;
+                const rad = (angle * Math.PI) / 180;
+                const r1 = CENTER - 18;
+                const r2 = isCardinal ? CENTER - 31 : isMajor ? CENTER - 27 : CENTER - 23;
+                return (
+                  <Line
+                    key={angle}
+                    x1={CENTER + r1 * Math.sin(rad)}
+                    y1={CENTER - r1 * Math.cos(rad)}
+                    x2={CENTER + r2 * Math.sin(rad)}
+                    y2={CENTER - r2 * Math.cos(rad)}
+                    stroke={
+                      angle === 0
+                        ? "#DC2626"
+                        : isMajor
+                        ? HD.tealRich
+                        : "#C5D4D0"
+                    }
+                    strokeWidth={isCardinal ? 2.6 : isMajor ? 1.8 : 1}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+
+              {/* Cardinal Direction Labels */}
+              <SvgText
+                x={CENTER}
+                y={50}
+                fontSize="16"
+                fontWeight="bold"
+                fill="#DC2626"
+                textAnchor="middle"
+              >
+                N
+              </SvgText>
+              <SvgText
+                x={COMPASS_SIZE - 45}
+                y={CENTER + 5}
+                fontSize="14"
+                fontWeight="bold"
+                fill={HD.inkMuted}
+                textAnchor="middle"
+              >
+                E
+              </SvgText>
+              <SvgText
+                x={CENTER}
+                y={COMPASS_SIZE - 39}
+                fontSize="14"
+                fontWeight="bold"
+                fill={HD.inkMuted}
+                textAnchor="middle"
+              >
+                S
+              </SvgText>
+              <SvgText
+                x={45}
+                y={CENTER + 5}
+                fontSize="14"
+                fontWeight="bold"
+                fill={HD.inkMuted}
+                textAnchor="middle"
+              >
+                W
+              </SvgText>
+
+              {/* Qibla Bearing Indicator + Needle (Fixed at qiblaAngle on dial) */}
+              <G transform={`rotate(${qiblaAngle}, ${CENTER}, ${CENTER})`}>
+                {/* Faint sightline */}
                 <Line
-                  key={angle}
-                  x1={x1}
-                  y1={y1}
-                  x2={x2}
-                  y2={y2}
-                  stroke={isMajor ? Colors.primary : "#CBD5E1"}
-                  strokeWidth={isMajor ? 2 : 1}
+                  x1={CENTER}
+                  y1={CENTER}
+                  x2={CENTER}
+                  y2={30}
+                  stroke={isFacingQibla ? HD.emerald : HD.tealPrimary}
+                  strokeOpacity="0.22"
+                  strokeWidth="2"
+                  strokeDasharray="4 4"
                 />
-              );
-            })}
+                {/* Primary Arrow Needle */}
+                <Path
+                  d={`M ${CENTER} 56 L ${CENTER + 10} ${CENTER} L ${CENTER - 10} ${CENTER} Z`}
+                  fill={isFacingQibla ? HD.emerald : HD.tealPrimary}
+                />
+                {/* Tail Needle */}
+                <Path
+                  d={`M ${CENTER} ${CENTER + 48} L ${CENTER + 8} ${CENTER} L ${CENTER - 8} ${CENTER} Z`}
+                  fill="#D5E0DD"
+                />
+                {/* Crisp Kaaba Badge at Tip of Qibla Direction */}
+                <Rect
+                  x={CENTER - 13}
+                  y={16}
+                  width="26"
+                  height="26"
+                  rx="6"
+                  fill="#131B1E"
+                  stroke={isFacingQibla ? HD.emeraldBorder : HD.gold}
+                  strokeWidth="2"
+                />
+                <Rect x={CENTER - 12} y={22} width="24" height="3.5" fill={HD.gold} />
+                <Rect x={CENTER - 3.5} y={30} width="7" height="10" rx="1" fill={HD.goldBright} />
+              </G>
 
-            {/* Cardinal Direction Letters */}
-            <SvgText
-              x="135"
-              y="40"
-              fontSize="16"
-              fontWeight="bold"
-              fill={Colors.primary}
-              textAnchor="middle"
-            >
-              N
-            </SvgText>
-            <SvgText
-              x="235"
-              y="141"
-              fontSize="15"
-              fontWeight="bold"
-              fill="#4A5568"
-              textAnchor="middle"
-            >
-              E
-            </SvgText>
-            <SvgText
-              x="135"
-              y="242"
-              fontSize="15"
-              fontWeight="bold"
-              fill="#4A5568"
-              textAnchor="middle"
-            >
-              S
-            </SvgText>
-            <SvgText
-              x="36"
-              y="141"
-              fontSize="15"
-              fontWeight="bold"
-              fill="#4A5568"
-              textAnchor="middle"
-            >
-              W
-            </SvgText>
-
-            {/* Qibla Direction Needle (Fixed at qiblaAngle relative to compass dial) */}
-            <G transform={`rotate(${qiblaAngle}, 135, 135)`}>
-              {/* Green Kaaba Arrow Needle */}
-              <Path
-                d="M 135 48 L 146 125 L 124 125 Z"
-                fill={Colors.primary}
+              {/* Center Pivot */}
+              <Circle
+                cx={CENTER}
+                cy={CENTER}
+                r="10"
+                fill={isFacingQibla ? HD.emerald : HD.tealPrimary}
               />
-              <Path
-                d="M 135 125 L 144 140 L 126 140 Z"
-                fill="#CBD5E1"
-              />
-              {/* Center Kaaba Badge */}
-              <Rect
-                x="121"
-                y="105"
-                width="28"
-                height="28"
-                rx="6"
-                fill="#151E22"
-              />
-              <Rect x="121" y="112" width="28" height="4" fill="#D4A843" />
-            </G>
-
-            {/* Center Pivot Point */}
-            <Circle cx="135" cy="135" r="6" fill={Colors.primary} />
-            <Circle cx="135" cy="135" r="3" fill="#FFFFFF" />
-          </Svg>
-        </Animated.View>
-
-        {/* Angle Readout */}
-        <View style={styles.angleReadout}>
-          <Text style={styles.degreeText}>{qiblaAngle}°</Text>
-          <Text style={styles.qiblaLabel}>Qibla Direction</Text>
+              <Circle cx={CENTER} cy={CENTER} r="4.5" fill={HD.goldBright} />
+            </Svg>
+          </Animated.View>
         </View>
+
+        {/* Metrics Row: Qibla Bearing & Live Heading */}
+        <View style={styles.metricsRow}>
+          <View style={styles.metricCard}>
+            <Text style={styles.metricLabel}>QIBLA BEARING</Text>
+            <Text style={styles.metricValue}>
+              {qiblaAngle}° <Text style={styles.metricDir}>{getCardinalLabel(qiblaAngle)}</Text>
+            </Text>
+          </View>
+          <View style={styles.metricDivider} />
+          <View style={styles.metricCard}>
+            <Text style={styles.metricLabel}>YOUR HEADING</Text>
+            <Text style={styles.metricValue}>
+              {deviceHeading}° <Text style={styles.metricDir}>{getCardinalLabel(deviceHeading)}</Text>
+            </Text>
+          </View>
+        </View>
+
+        {/* Low Accuracy Hint Pill */}
+        {isLowAccuracy && permissionStatus === "granted" && (
+          <TouchableOpacity
+            onPress={() => setCalibrationModalVisible(true)}
+            style={styles.accuracyPill}
+            activeOpacity={0.78}
+          >
+            <Ionicons name="warning-outline" size={14} color={HD.amber} />
+            <Text style={styles.accuracyPillText}>
+              Low compass accuracy — tap to calibrate
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Bottom Status Feedback Banner */}
-      <View style={[styles.bottomBannerWrap, { paddingBottom: Math.max(insets.bottom, Platform.OS === "android" ? 24 : 16) + 16 }]}>
+      {/* Bottom Alignment Banner */}
+      <View
+        style={[
+          styles.bottomBannerWrap,
+          { paddingBottom: Math.max(insets.bottom, Platform.OS === "android" ? 18 : 14) + 10 },
+        ]}
+      >
         <View
           style={[
             styles.statusBanner,
-            isFacingQibla ? styles.statusBannerSuccess : styles.statusBannerPending,
+            isFacingQibla
+              ? styles.statusBannerSuccess
+              : permissionStatus === "denied"
+              ? styles.statusBannerWarning
+              : styles.statusBannerPending,
           ]}
         >
-          <View style={styles.statusIconWrap}>
-            <Ionicons
-              name={isFacingQibla ? "checkmark-circle" : "compass-outline"}
-              size={20}
-              color="#FFFFFF"
-            />
-          </View>
-          <Text style={styles.statusText}>
-            {isFacingQibla
-              ? "You are facing Qibla"
-              : `Turn ${(qiblaAngle - deviceHeading + 360) % 360 > 180 ? "left" : "right"} towards ${qiblaAngle}°`}
-          </Text>
+          <Ionicons
+            name={
+              isFacingQibla
+                ? "checkmark-circle"
+                : permissionStatus === "denied"
+                ? "location"
+                : "compass"
+            }
+            size={21}
+            color={isFacingQibla ? "#FFFFFF" : HD.goldBright}
+            style={{ marginRight: 10 }}
+          />
+          <Text style={styles.statusText}>{statusText}</Text>
         </View>
       </View>
+
+      {/* Calibration Modal */}
+      <Modal
+        visible={calibrationModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCalibrationModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setCalibrationModalVisible(false)}
+        >
+          <Pressable
+            style={styles.calibrationCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.calIconWrap}>
+              <Ionicons name="infinite" size={32} color={HD.tealPrimary} />
+            </View>
+            <Text style={styles.calTitle}>Calibrate Your Compass</Text>
+            <Text style={styles.calBody}>
+              Move your phone slowly in a figure-8 motion away from magnetic objects, metal cases, laptops, or speakers for the most accurate Qibla direction.
+            </Text>
+            <TouchableOpacity
+              onPress={() => setCalibrationModalVisible(false)}
+              activeOpacity={0.82}
+              style={styles.calBtn}
+            >
+              <Text style={styles.calBtnText}>Got It</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -366,110 +712,338 @@ export default function QiblaScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: HD.canvas,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    height: 50,
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
-  backBtn: {
-    padding: 6,
+  headerTitleWrap: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 8,
   },
   headerTitle: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 18,
-    color: "#1A2E1A",
+    fontSize: 17,
+    color: HD.ink,
   },
-  settingsBtn: {
-    padding: 6,
+  headerSubtitle: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
+    color: HD.inkSubtle,
+    marginTop: -2,
   },
-  mapCard: {
-    marginHorizontal: 20,
-    marginTop: 10,
-    borderRadius: 16,
+  headerRightRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: HD.surface,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Hero Makkah Distance Banner
+  heroBanner: {
+    marginHorizontal: 18,
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     overflow: "hidden",
     position: "relative",
     borderWidth: 1,
-    borderColor: "#E2EDE6",
+    borderColor: "rgba(9, 84, 86, 0.16)",
   },
-  distanceBadge: {
+  heroBgDecor: {
     position: "absolute",
-    left: 14,
-    top: 20,
-    backgroundColor: Colors.primary,
+    right: 0,
+    top: 0,
+    bottom: 0,
+  },
+  heroLeft: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  sourcePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 5,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.22)",
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: 12,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    marginBottom: 6,
+  },
+  sourceDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  sourcePillText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 10,
+    color: "#FFFFFF",
+    letterSpacing: 0.3,
   },
   distanceValue: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 14,
+    fontSize: 24,
     color: "#FFFFFF",
+    fontVariant: ["tabular-nums"],
   },
   distanceLabel: {
     fontFamily: "Poppins_400Regular",
-    fontSize: 10,
-    color: "#E2F6ED",
+    fontSize: 11,
+    color: "rgba(255,255,255,0.82)",
+    marginTop: 1,
   },
-  kaabaIconBadge: {
-    position: "absolute",
-    right: 18,
-    top: 22,
+  kaabaHeroBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    borderWidth: 1,
+    borderColor: "rgba(238,208,130,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
   },
+
+  // Permission Banner
+  permBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 18,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: HD.amberSoft,
+    borderWidth: 1,
+    borderColor: HD.amberBorder,
+  },
+  permBannerText: {
+    flex: 1,
+    fontFamily: "Poppins_500Medium",
+    fontSize: 11,
+    color: HD.ink,
+  },
+  permSettingsBtn: {
+    backgroundColor: HD.amber,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  permSettingsBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11,
+    color: "#FFFFFF",
+  },
+
+  // Compass Section
   compassSection: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 18,
   },
-  compassDialWrap: {
-    width: 270,
-    height: 270,
+  topPointerWrap: {
+    marginBottom: -10,
+    zIndex: 10,
+    alignItems: "center",
+  },
+  topPointerPill: {
+    width: 28,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: HD.goldSoft,
+    borderWidth: 1.5,
+    borderColor: HD.gold,
     alignItems: "center",
     justifyContent: "center",
   },
-  angleReadout: {
+  topPointerPillAligned: {
+    backgroundColor: HD.emerald,
+    borderColor: HD.emerald,
+  },
+  compassFrame: {
+    padding: 8,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: HD.tealBorder,
+    backgroundColor: HD.tealSoft,
     alignItems: "center",
-    marginTop: 28,
+    justifyContent: "center",
   },
-  degreeText: {
+  compassFrameAligned: {
+    borderColor: HD.emerald,
+    backgroundColor: HD.emeraldSoft,
+  },
+  compassDialWrap: {
+    width: COMPASS_SIZE,
+    height: COMPASS_SIZE,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  // Metrics Card
+  metricsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: HD.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
+    marginTop: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    width: "100%",
+  },
+  metricCard: {
+    flex: 1,
+    alignItems: "center",
+  },
+  metricDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: HD.cardBorder,
+  },
+  metricLabel: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 10,
+    color: HD.inkSubtle,
+    letterSpacing: 0.6,
+    marginBottom: 2,
+  },
+  metricValue: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 32,
-    color: "#1A2E1A",
+    fontSize: 21,
+    color: HD.ink,
+    fontVariant: ["tabular-nums"],
   },
-  qiblaLabel: {
-    fontFamily: "Poppins_500Medium",
+  metricDir: {
+    fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: -2,
+    color: HD.tealPrimary,
   },
+
+  accuracyPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: HD.amberSoft,
+    borderWidth: 1,
+    borderColor: HD.amberBorder,
+  },
+  accuracyPillText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 11.5,
+    color: HD.amber,
+  },
+
+  // Bottom Status Banner
   bottomBannerWrap: {
-    paddingHorizontal: 24,
-    paddingBottom: Platform.OS === "ios" ? 20 : 32,
+    paddingHorizontal: 18,
   },
   statusBanner: {
     height: 54,
-    borderRadius: 27,
+    borderRadius: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
+    borderWidth: 1,
   },
   statusBannerSuccess: {
-    backgroundColor: Colors.primary,
+    backgroundColor: HD.emerald,
+    borderColor: "#047857",
   },
   statusBannerPending: {
-    backgroundColor: "#1F2937",
+    backgroundColor: HD.tealDeep,
+    borderColor: HD.tealRich,
   },
-  statusIconWrap: {
-    marginRight: 10,
+  statusBannerWarning: {
+    backgroundColor: HD.tealRich,
+    borderColor: HD.tealPrimary,
   },
   statusText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 15,
+    fontSize: 14.5,
+    color: "#FFFFFF",
+  },
+
+  // Calibration Modal
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(5, 59, 61, 0.45)",
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 28,
+  },
+  calibrationCard: {
+    width: "100%",
+    backgroundColor: HD.surface,
+    borderRadius: 24,
+    padding: 24,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
+  },
+  calIconWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 14,
+  },
+  calTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 17,
+    color: HD.ink,
+    marginBottom: 8,
+  },
+  calBody: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 13,
+    color: HD.inkMuted,
+    textAlign: "center",
+    lineHeight: 20,
+    marginBottom: 18,
+  },
+  calBtn: {
+    backgroundColor: HD.tealPrimary,
+    paddingHorizontal: 28,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  calBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
     color: "#FFFFFF",
   },
 });
-

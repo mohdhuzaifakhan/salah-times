@@ -104,7 +104,7 @@ export default function HadithHomeScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
         <StatusBar barStyle="dark-content" />
         <HadithSkeleton />
       </SafeAreaView>
@@ -112,7 +112,7 @@ export default function HadithHomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         <FlatList

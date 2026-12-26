@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   Modal,
   View,
@@ -7,23 +7,38 @@ import {
   StyleSheet,
   Animated,
   DeviceEventEmitter,
-  AppState,
-  AppStateStatus,
   BackHandler,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Colors from "@/constants/colors";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import { stopPrayerAlarm, subscribeAlarmState } from "@/lib/notifications";
+
+const HD = {
+  tealDeep: "#053B3D",
+  tealRich: "#095456",
+  tealPrimary: "#0D7377",
+  tealBright: "#14A3A8",
+  tealSoft: "#E6F4F4",
+  tealBorder: "#B8DCDE",
+  goldBright: "#EED082",
+  gold: "#D4A843",
+  ink: "#102420",
+  inkMuted: "#4A605B",
+  surface: "#FFFFFF",
+  canvas: "#F7FAF8",
+  danger: "#DC2626",
+  dangerDark: "#B91C1C",
+  cardBorder: "rgba(9, 84, 86, 0.12)",
+};
 
 export const PrayerAlarmModal: React.FC = () => {
   const [visible, setVisible] = useState(false);
   const [prayerName, setPrayerName] = useState("Namaaz");
   const [masjidName, setMasjidName] = useState("");
-  const [offsetMinutes, setOffsetMinutes] = useState<number | undefined>(10);
+  const [offsetMinutes, setOffsetMinutes] = useState<number>(0);
   const [secondsLeft, setSecondsLeft] = useState(30);
-
-  const pulseAnim = useState(() => new Animated.Value(1))[0];
+  const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     const unsubscribe = subscribeAlarmState((state) => {
@@ -31,93 +46,63 @@ export const PrayerAlarmModal: React.FC = () => {
       if (state.isPlaying) {
         setPrayerName(state.prayerName || "Namaaz");
         setMasjidName(state.masjidName || "");
-        setOffsetMinutes(state.offsetMinutes);
-        setSecondsLeft(30);
+        setOffsetMinutes(state.offsetMinutes || 0);
+        setSecondsLeft(state.durationSeconds || 30);
       }
     });
-
     return unsubscribe;
   }, []);
 
-  // Listen to Phone Off / Power button (AppState backgrounding/screen locking) while modal is active
   useEffect(() => {
     if (!visible) return;
-
-    const subscription = AppState.addEventListener("change", (nextAppState: AppStateStatus) => {
-      if (nextAppState === "background" || nextAppState === "inactive") {
-        void handleStop();
-      }
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [visible]);
-
-  // Listen to hardware Back button press on Android
-  useEffect(() => {
-    if (!visible) return;
-
-    const onBackPress = () => {
+    const backHandler = BackHandler.addEventListener("hardwareBackPress", () => {
       void handleStop();
       return true;
-    };
-
-    const backHandler = BackHandler.addEventListener("hardwareBackPress", onBackPress);
+    });
     return () => backHandler.remove();
   }, [visible]);
 
-  // Listen to side hardware volume button presses while modal is active
   useEffect(() => {
     if (!visible) return;
-
     let sub: any = null;
     try {
       sub = DeviceEventEmitter.addListener("onVolumeChanged", () => {
         void handleStop();
       });
     } catch {
-      // Ignore
+      // ignore
     }
-
     return () => {
-      if (sub && typeof sub.remove === "function") {
-        sub.remove();
-      }
+      if (sub && typeof sub.remove === "function") sub.remove();
     };
   }, [visible]);
 
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (visible && secondsLeft > 0) {
-      interval = setInterval(() => {
-        setSecondsLeft((prev) => Math.max(0, prev - 1));
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
+    if (!visible || secondsLeft <= 0) return;
+    const interval = setInterval(() => {
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
   }, [visible, secondsLeft]);
 
   useEffect(() => {
-    if (visible) {
-      const animation = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 1.2,
-            duration: 500,
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 500,
-            useNativeDriver: true,
-          }),
-        ])
-      );
-      animation.start();
-      return () => animation.stop();
-    }
+    if (!visible) return;
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.15,
+          duration: 550,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 550,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
   }, [visible, pulseAnim]);
 
   const handleStop = async () => {
@@ -127,55 +112,50 @@ export const PrayerAlarmModal: React.FC = () => {
 
   if (!visible) return null;
 
-  const titleText = offsetMinutes && offsetMinutes > 0
-    ? `${prayerName} Alarm - ${offsetMinutes} Mins Left`
-    : `${prayerName} Prayer Time`;
+  const titleText =
+    offsetMinutes > 0
+      ? `${prayerName} in ${offsetMinutes} min`
+      : `${prayerName} Prayer Time`;
 
-  const subtitleText = offsetMinutes && offsetMinutes > 0
-    ? `${offsetMinutes} minutes before ${prayerName} namaaz${masjidName ? ` at ${masjidName}` : ""}. Playing 30s Azaan ringtone.`
-    : `It is time for ${prayerName} namaaz${masjidName ? ` at ${masjidName}` : ""}. Playing 30s Azaan ringtone.`;
+  const subtitleText =
+    offsetMinutes > 0
+      ? `Reminder before ${prayerName} namaaz${masjidName ? ` at ${masjidName}` : ""}.`
+      : `It is time for ${prayerName} namaaz${masjidName ? ` at ${masjidName}` : ""}.`;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={handleStop}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={handleStop}>
       <View style={styles.overlay}>
         <View style={styles.card}>
-          <Animated.View
-            style={[
-              styles.iconWrap,
-              { transform: [{ scale: pulseAnim }] },
-            ]}
+          <LinearGradient
+            colors={[HD.tealBright, HD.tealPrimary, HD.tealDeep]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroTop}
           >
-            <Ionicons name="volume-high" size={40} color="#FFFFFF" />
-          </Animated.View>
+            <Animated.View style={[styles.iconWrap, { transform: [{ scale: pulseAnim }] }]}>
+              <Ionicons name="volume-high" size={34} color={HD.tealDeep} />
+            </Animated.View>
+            <Text style={styles.title}>{titleText}</Text>
+            <Text style={styles.subtitle}>{subtitleText}</Text>
+          </LinearGradient>
 
-          <Text style={styles.title}>{titleText}</Text>
-          <Text style={styles.subtitle}>{subtitleText}</Text>
+          <View style={styles.body}>
+            <View style={styles.timerBadge}>
+              <Ionicons name="time-outline" size={15} color={HD.tealPrimary} />
+              <Text style={styles.timerText}>
+                Azaan playing • auto-stops in {secondsLeft}s
+              </Text>
+            </View>
 
-          <View style={styles.timerBadge}>
-            <Ionicons name="time-outline" size={14} color={Colors.primary} />
-            <Text style={styles.timerText}>Azaan Playing ({secondsLeft}s)</Text>
+            <TouchableOpacity
+              style={styles.stopButton}
+              onPress={handleStop}
+              activeOpacity={0.82}
+            >
+              <Ionicons name="stop-circle-outline" size={22} color="#FFFFFF" />
+              <Text style={styles.stopButtonText}>STOP ALARM</Text>
+            </TouchableOpacity>
           </View>
-
-          <View style={styles.tipBox}>
-            <Ionicons name="power-outline" size={15} color={Colors.primary} style={{ marginRight: 6 }} />
-            <Text style={styles.tipText}>
-              Press phone's <Text style={styles.boldText}>Power / Phone Off button</Text> or volume keys to silence immediately
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={styles.stopButton}
-            onPress={handleStop}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="stop-circle-outline" size={22} color="#FFFFFF" style={{ marginRight: 6 }} />
-            <Text style={styles.stopButtonText}>STOP ALARM</Text>
-          </TouchableOpacity>
         </View>
       </View>
     </Modal>
@@ -185,7 +165,7 @@ export const PrayerAlarmModal: React.FC = () => {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    backgroundColor: "rgba(5, 59, 61, 0.72)",
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 24,
@@ -193,86 +173,78 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     maxWidth: 340,
-    backgroundColor: Colors.surface,
+    backgroundColor: HD.surface,
     borderRadius: 24,
-    padding: 24,
-    alignItems: "center",
+    overflow: "hidden",
     borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderColor: HD.cardBorder,
+  },
+  heroTop: {
+    paddingVertical: 26,
+    paddingHorizontal: 20,
+    alignItems: "center",
   },
   iconWrap: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.primary,
+    backgroundColor: HD.goldBright,
+    borderWidth: 3,
+    borderColor: "rgba(255,255,255,0.45)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   title: {
     fontFamily: "Poppins_700Bold",
     fontSize: 20,
-    color: Colors.text,
+    color: "#FFFFFF",
     textAlign: "center",
-    marginBottom: 8,
+    marginBottom: 4,
   },
   subtitle: {
     fontFamily: "Poppins_400Regular",
-    fontSize: 14,
-    color: Colors.textSecondary,
+    fontSize: 13,
+    color: "rgba(255,255,255,0.88)",
     textAlign: "center",
-    marginBottom: 16,
-    lineHeight: 20,
+    lineHeight: 19,
+  },
+  body: {
+    padding: 20,
+    alignItems: "center",
   },
   timerBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.surfaceAlt,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 6,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 12,
-    marginBottom: 14,
+    marginBottom: 16,
   },
   timerText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: Colors.primary,
-    marginLeft: 6,
-  },
-  tipBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(13, 115, 119, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(13, 115, 119, 0.2)",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    marginBottom: 18,
-  },
-  tipText: {
-    flex: 1,
-    fontFamily: "Poppins_400Regular",
-    fontSize: 11,
-    color: Colors.textSecondary,
-    lineHeight: 16,
-  },
-  boldText: {
-    fontFamily: "Poppins_600SemiBold",
-    color: Colors.text,
+    color: HD.tealRich,
   },
   stopButton: {
     width: "100%",
-    height: 48,
-    backgroundColor: Colors.error,
+    height: 50,
+    backgroundColor: HD.danger,
+    borderWidth: 1,
+    borderColor: HD.dangerDark,
     borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
   stopButtonText: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 14,
+    fontSize: 14.5,
     color: "#FFFFFF",
     letterSpacing: 0.5,
   },

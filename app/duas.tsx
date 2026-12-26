@@ -145,7 +145,7 @@ export default function DuasAndAzkarScreen() {
     try {
       const content = `${dua.title}\n\n${dua.arabic}\n\n${dua.transliteration}\n\n"${dua.translation}"\n\n— ${dua.reference}${
         dua.virtue ? `\n\nBenefit: ${dua.virtue}` : ""
-      }\n\nShared via Pasted-Perfect App`;
+      }\n\nShared via Salah Times`;
       await Share.share({
         message: content,
         title: dua.title,

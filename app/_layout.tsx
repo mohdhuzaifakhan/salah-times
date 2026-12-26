@@ -53,6 +53,8 @@ function RootLayoutNav() {
       <Stack.Screen name="tasbih" options={{ headerShown: false }} />
       <Stack.Screen name="duas" options={{ headerShown: false }} />
       <Stack.Screen name="fasting" options={{ headerShown: false }} />
+      <Stack.Screen name="zakat" options={{ headerShown: false }} />
+      <Stack.Screen name="asma-ul-husna" options={{ headerShown: false }} />
       <Stack.Screen name="news" options={{ headerShown: false }} />
       <Stack.Screen name="community" options={{ headerShown: false }} />
       <Stack.Screen

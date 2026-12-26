@@ -11,17 +11,16 @@ import {
   ScrollView,
   Platform,
   Share,
-  Pressable,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import Colors from "@/constants/colors";
+import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "@/lib/auth-context";
-import { showCustomAlert } from "@/lib/custom-alert";
 import {
   NewsArticle,
   NewsCategory,
@@ -32,6 +31,27 @@ import {
   loadSavedNewsIds,
   toggleSaveNews,
 } from "@/lib/news";
+
+// Flat HD Brand Palette (zero shadows, matches Home & Qibla screens)
+const HD = {
+  tealDeep: "#053B3D",
+  tealRich: "#095456",
+  tealPrimary: "#0D7377",
+  tealBright: "#14A3A8",
+  tealSoft: "#E6F4F4",
+  tealBorder: "#B8DCDE",
+  goldDeep: "#B88924",
+  gold: "#D4A843",
+  goldBright: "#EED082",
+  goldSoft: "#FDF6E3",
+  goldBorder: "#F0DFB0",
+  ink: "#102420",
+  inkMuted: "#4A605B",
+  inkSubtle: "#7A908A",
+  surface: "#FFFFFF",
+  canvas: "#F7FAF8",
+  cardBorder: "rgba(9, 84, 86, 0.12)",
+};
 
 export default function NewsScreen() {
   const insets = useSafeAreaInsets();
@@ -45,11 +65,8 @@ export default function NewsScreen() {
   const [search, setSearch] = useState("");
   const [showSearchBar, setShowSearchBar] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>([]);
-
-  // Article Detail Modal
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
 
-  // Load articles & saved IDs
   const loadData = useCallback(async () => {
     try {
       const [newsData, savedData] = await Promise.all([
@@ -75,44 +92,38 @@ export default function NewsScreen() {
     void loadData();
   }, [loadData]);
 
-  // Handle bookmark toggle
   const handleToggleBookmark = async (id: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const updated = await toggleSaveNews(id);
     setSavedIds(updated);
   };
 
-  // Handle article share
   const handleShareArticle = async (article: NewsArticle) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await Share.share({
         title: article.title,
-        message: `📰 ${article.title}\n\n${article.summary}\n\nSource: ${article.source}\nShared via Pasted-Perfect App`,
+        message: `${article.title}\n\n${article.summary}\n\nSource: ${article.source}\nShared via Salah Times`,
       });
     } catch (e) {
       console.error("Error sharing news:", e);
     }
   };
 
-  // Open Full Story Modal
   const handleOpenArticle = (article: NewsArticle) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedArticle(article);
   };
 
-  // Filtered Articles
   const filteredArticles = useMemo(() => {
     let list = articles;
 
-    // Filter by category or saved
     if (selectedCategory === "Saved") {
       list = list.filter((a) => savedIds.includes(a.id));
     } else if (selectedCategory !== "All") {
       list = list.filter((a) => a.category === selectedCategory);
     }
 
-    // Filter by search keyword
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       list = list.filter(
@@ -127,85 +138,200 @@ export default function NewsScreen() {
     return list;
   }, [articles, selectedCategory, search, savedIds]);
 
-  // Featured Hero Article (first featured article or first in list)
   const heroArticle = useMemo(() => {
     if (selectedCategory !== "All" || search.trim().length > 0) return null;
     return articles.find((a) => a.isFeatured) || articles[0] || null;
   }, [articles, selectedCategory, search]);
 
-  // Remaining articles for flat list
   const remainingArticles = useMemo(() => {
     if (!heroArticle) return filteredArticles;
     return filteredArticles.filter((a) => a.id !== heroArticle.id);
   }, [filteredArticles, heroArticle]);
 
-  // Render Single Article Card
+  const renderHeroCard = () => {
+    if (!heroArticle) return null;
+    const isSaved = savedIds.includes(heroArticle.id);
+    const catColor = CATEGORY_COLORS[heroArticle.category] || HD.tealPrimary;
+
+    return (
+      <View style={styles.heroWrap}>
+        <TouchableOpacity
+          activeOpacity={0.93}
+          onPress={() => handleOpenArticle(heroArticle)}
+          style={styles.heroCard}
+        >
+          {heroArticle.imageUrl ? (
+            <Image
+              source={{ uri: heroArticle.imageUrl }}
+              style={styles.heroImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <LinearGradient
+              colors={[HD.tealBright, HD.tealPrimary, HD.tealDeep]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.heroImage}
+            />
+          )}
+
+          {/* Modern dark editorial gradient scrim */}
+          <LinearGradient
+            colors={[
+              "rgba(5, 59, 61, 0.25)",
+              "rgba(5, 59, 61, 0.15)",
+              "rgba(5, 36, 34, 0.92)",
+            ]}
+            locations={[0, 0.35, 1]}
+            style={styles.heroScrim}
+          />
+
+          {/* Top Bar: Featured Pill + Floating Actions */}
+          <View style={styles.heroTopRow}>
+            <View style={styles.featuredBadge}>
+              <Ionicons name="sparkles" size={11} color={HD.goldBright} />
+              <Text style={styles.featuredBadgeText}>FEATURED</Text>
+            </View>
+
+            <View style={styles.heroActions}>
+              <TouchableOpacity
+                onPress={() => handleShareArticle(heroArticle)}
+                style={styles.heroActionBtn}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleToggleBookmark(heroArticle.id)}
+                style={[styles.heroActionBtn, isSaved && styles.heroActionBtnActive]}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              >
+                <Ionicons
+                  name={isSaved ? "bookmark" : "bookmark-outline"}
+                  size={16}
+                  color={isSaved ? HD.tealDeep : "#FFFFFF"}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Bottom Content */}
+          <View style={styles.heroBottomContent}>
+            <View style={styles.heroCategoryRow}>
+              <View style={[styles.heroCatPill, { backgroundColor: catColor }]}>
+                <Text style={styles.heroCatText}>{heroArticle.category}</Text>
+              </View>
+              <Text style={styles.heroMetaText}>
+                {formatTimeAgo(heroArticle.createdAt)} • {heroArticle.readTime}
+              </Text>
+            </View>
+
+            <Text style={styles.heroTitle} numberOfLines={3}>
+              {heroArticle.title}
+            </Text>
+
+            <View style={styles.heroSourceRow}>
+              <View style={styles.heroSourcePill}>
+                <Ionicons name="newspaper-outline" size={12} color={HD.goldBright} />
+                <Text style={styles.heroSourceText} numberOfLines={1}>
+                  {heroArticle.source}
+                </Text>
+              </View>
+              <View style={styles.heroReadCue}>
+                <Text style={styles.heroReadCueText}>Read</Text>
+                <Ionicons name="arrow-forward" size={12} color={HD.goldBright} />
+              </View>
+            </View>
+          </View>
+        </TouchableOpacity>
+
+        {/* Section divider header */}
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionHeaderTitle}>Latest Stories</Text>
+          <View style={styles.sectionHeaderRule} />
+          <Text style={styles.sectionHeaderCount}>{remainingArticles.length}</Text>
+        </View>
+      </View>
+    );
+  };
+
   const renderArticleCard = ({ item }: { item: NewsArticle }) => {
     const isSaved = savedIds.includes(item.id);
-    const categoryColor = CATEGORY_COLORS[item.category] || Colors.primary;
+    const catColor = CATEGORY_COLORS[item.category] || HD.tealPrimary;
 
     return (
       <TouchableOpacity
-        style={styles.card}
-        activeOpacity={0.88}
+        style={styles.articleCard}
+        activeOpacity={0.86}
         onPress={() => handleOpenArticle(item)}
       >
-        <View style={styles.cardHeaderRow}>
-          <View style={[styles.categoryBadge, { backgroundColor: `${categoryColor}15` }]}>
-            <Text style={[styles.categoryBadgeText, { color: categoryColor }]}>
-              {item.category}
-            </Text>
-          </View>
-          <Text style={styles.timeAgoText}>{formatTimeAgo(item.createdAt)}</Text>
-        </View>
+        <View style={styles.articleMainRow}>
+          {/* Text Column */}
+          <View style={styles.articleTextCol}>
+            <View style={styles.articleTopMeta}>
+              <View style={[styles.catBadge, { backgroundColor: `${catColor}14`, borderColor: `${catColor}30` }]}>
+                <View style={[styles.catDot, { backgroundColor: catColor }]} />
+                <Text style={[styles.catBadgeText, { color: catColor }]}>
+                  {item.category}
+                </Text>
+              </View>
+              <Text style={styles.timeText}>{formatTimeAgo(item.createdAt)}</Text>
+            </View>
 
-        <View style={styles.cardBodyRow}>
-          <View style={styles.cardTextContent}>
-            <Text style={styles.cardTitle} numberOfLines={2}>
+            <Text style={styles.articleTitle} numberOfLines={2}>
               {item.title}
             </Text>
-            <Text style={styles.cardSummary} numberOfLines={2}>
+
+            <Text style={styles.articleSummary} numberOfLines={2}>
               {item.summary}
             </Text>
           </View>
 
+          {/* Thumbnail */}
           {item.imageUrl ? (
             <Image
               source={{ uri: item.imageUrl }}
-              style={styles.cardThumbnail}
+              style={styles.articleThumb}
               resizeMode="cover"
             />
-          ) : null}
+          ) : (
+            <View style={[styles.articleThumbFallback, { backgroundColor: `${catColor}12`, borderColor: `${catColor}26` }]}>
+              <Ionicons name="newspaper-outline" size={24} color={catColor} />
+            </View>
+          )}
         </View>
 
-        <View style={styles.cardFooterRow}>
+        {/* Clean Footer */}
+        <View style={styles.articleFooter}>
           <View style={styles.sourceWrap}>
-            <Ionicons name="newspaper-outline" size={13} color={Colors.textMuted} style={{ marginRight: 4 }} />
             <Text style={styles.sourceText} numberOfLines={1}>
               {item.source}
             </Text>
-            <Text style={styles.dotSeparator}>•</Text>
+            <View style={styles.metaDot} />
             <Text style={styles.readTimeText}>{item.readTime}</Text>
           </View>
 
-          <View style={styles.cardActionsRow}>
+          <View style={styles.cardActions}>
             <TouchableOpacity
               onPress={() => handleShareArticle(item)}
-              style={styles.iconActionBtn}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={styles.actionCircleBtn}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >
-              <Ionicons name="share-social-outline" size={16} color={Colors.textSecondary} />
+              <Ionicons name="share-social-outline" size={15} color={HD.inkMuted} />
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => handleToggleBookmark(item.id)}
-              style={styles.iconActionBtn}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={[
+                styles.actionCircleBtn,
+                isSaved && styles.actionCircleBtnSaved,
+              ]}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             >
               <Ionicons
                 name={isSaved ? "bookmark" : "bookmark-outline"}
-                size={16}
-                color={isSaved ? Colors.primary : Colors.textSecondary}
+                size={15}
+                color={isSaved ? HD.tealPrimary : HD.inkMuted}
               />
             </TouchableOpacity>
           </View>
@@ -214,55 +340,66 @@ export default function NewsScreen() {
     );
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" backgroundColor={Colors.background} />
+  const isSelectedArticleSaved = selectedArticle ? savedIds.includes(selectedArticle.id) : false;
 
-      {/* Screen Header */}
+  return (
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <StatusBar style="dark" backgroundColor={HD.canvas} />
+
+      {/* Modern Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>Islamic News</Text>
-          <Text style={styles.headerSubtitle}>Global Ummah & Community Updates</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.headerTitle}>Islamic News</Text>
+            <View style={styles.liveCountPill}>
+              <View style={styles.liveDot} />
+              <Text style={styles.liveCountText}>{articles.length}</Text>
+            </View>
+          </View>
+          <Text style={styles.headerSubtitle}>Global Ummah & Community Briefings</Text>
         </View>
 
-        <View style={styles.headerRightActions}>
+        <View style={styles.headerRight}>
           <TouchableOpacity
-            style={styles.headerIconBtn}
+            style={[styles.headerIconBtn, showSearchBar && styles.headerIconBtnActive]}
             onPress={() => {
               void Haptics.selectionAsync();
-              setShowSearchBar((prev) => !prev);
+              setShowSearchBar((prev) => {
+                if (prev) setSearch("");
+                return !prev;
+              });
             }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            activeOpacity={0.75}
           >
             <Ionicons
-              name={showSearchBar ? "close-outline" : "search-outline"}
+              name={showSearchBar ? "close" : "search-outline"}
               size={20}
-              color={Colors.primary}
+              color={showSearchBar ? "#FFFFFF" : HD.tealPrimary}
             />
           </TouchableOpacity>
 
           {isSuperAdmin && (
             <TouchableOpacity
-              style={[styles.headerIconBtn, styles.adminManageBtn]}
+              style={[styles.headerIconBtn, styles.adminBtn]}
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 router.push("/manage-news");
               }}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.78}
             >
-              <Ionicons name="create-outline" size={18} color="#FFFFFF" />
+              <Ionicons name="create-outline" size={19} color="#FFFFFF" />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      {/* Expandable Search Input Bar */}
+      {/* Expandable Search Bar */}
       {showSearchBar && (
-        <View style={styles.searchBarWrap}>
-          <Ionicons name="search" size={16} color="#94A3B8" style={{ marginRight: 8 }} />
+        <View style={styles.searchWrap}>
+          <Ionicons name="search" size={17} color={HD.tealPrimary} style={{ marginRight: 8 }} />
           <TextInput
-            placeholder="Search news by title, keyword, or source..."
-            placeholderTextColor="#94A3B8"
+            placeholder="Search headlines, topics, or sources..."
+            placeholderTextColor={HD.inkSubtle}
             value={search}
             onChangeText={setSearch}
             style={styles.searchInput}
@@ -270,18 +407,18 @@ export default function NewsScreen() {
           />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch("")} style={{ padding: 4 }}>
-              <Ionicons name="close-circle" size={16} color="#94A3B8" />
+              <Ionicons name="close-circle" size={17} color={HD.inkSubtle} />
             </TouchableOpacity>
           )}
         </View>
       )}
 
-      {/* Category Chips Bar */}
-      <View style={styles.categoryContainer}>
+      {/* Horizontal Category Filter Bar */}
+      <View style={styles.categoryBar}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScrollContent}
+          contentContainerStyle={styles.categoryScroll}
         >
           {NEWS_CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat;
@@ -289,6 +426,7 @@ export default function NewsScreen() {
               <TouchableOpacity
                 key={cat}
                 style={[styles.chipPill, isSelected && styles.chipPillActive]}
+                activeOpacity={0.78}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   setSelectedCategory(cat);
@@ -301,281 +439,253 @@ export default function NewsScreen() {
             );
           })}
 
-          {/* Saved / Bookmarked Chip */}
+          {/* Saved Bookmarks Chip */}
           <TouchableOpacity
-            style={[styles.chipPill, selectedCategory === "Saved" && styles.chipPillActive]}
+            style={[
+              styles.chipPill,
+              styles.savedChip,
+              selectedCategory === "Saved" && styles.chipPillActive,
+            ]}
+            activeOpacity={0.78}
             onPress={() => {
               void Haptics.selectionAsync();
               setSelectedCategory("Saved");
             }}
           >
             <Ionicons
-              name="bookmark"
-              size={12}
-              color={selectedCategory === "Saved" ? "#FFFFFF" : Colors.primary}
-              style={{ marginRight: 4 }}
+              name={selectedCategory === "Saved" ? "bookmark" : "bookmark-outline"}
+              size={13}
+              color={selectedCategory === "Saved" ? "#FFFFFF" : HD.goldDeep}
+              style={{ marginRight: 5 }}
             />
             <Text
               style={[
                 styles.chipText,
+                { color: selectedCategory === "Saved" ? "#FFFFFF" : HD.goldDeep },
                 selectedCategory === "Saved" && styles.chipTextActive,
               ]}
             >
-              Saved ({savedIds.length})
+              Saved{savedIds.length > 0 ? ` (${savedIds.length})` : ""}
             </Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
 
-      {/* News Articles List */}
-      <FlatList
-        data={remainingArticles}
-        keyExtractor={(item) => item.id}
-        renderItem={renderArticleCard}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />
-        }
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingBottom: Math.max(insets.bottom, 16) + 95 },
-        ]}
-        ListHeaderComponent={
-          <>
-            {/* Featured Hero News Card */}
-            {heroArticle && (
-              <TouchableOpacity
-                style={styles.heroCard}
-                activeOpacity={0.92}
-                onPress={() => handleOpenArticle(heroArticle)}
-              >
-                {heroArticle.imageUrl ? (
-                  <View style={styles.heroImageWrap}>
-                    <Image
-                      source={{ uri: heroArticle.imageUrl }}
-                      style={styles.heroImage}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.heroImageOverlay} />
-                    <View style={styles.heroFloatingBadges}>
-                      <View style={styles.heroBreakingBadge}>
-                        <View style={styles.breakingDot} />
-                        <Text style={styles.breakingText}>BREAKING</Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.categoryBadge,
-                          {
-                            backgroundColor: "rgba(0, 0, 0, 0.6)",
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.categoryBadgeText, { color: "#FFFFFF" }]}>
-                          {heroArticle.category}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                ) : (
-                  <View style={styles.heroBadgeRow}>
-                    <View style={styles.heroBreakingBadge}>
-                      <View style={styles.breakingDot} />
-                      <Text style={styles.breakingText}>BREAKING</Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.categoryBadge,
-                        {
-                          backgroundColor: `${CATEGORY_COLORS[heroArticle.category] || Colors.primary}20`,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.categoryBadgeText,
-                          { color: CATEGORY_COLORS[heroArticle.category] || Colors.primary },
-                        ]}
-                      >
-                        {heroArticle.category}
-                      </Text>
-                    </View>
-                    <Text style={styles.heroTimeAgo}>{formatTimeAgo(heroArticle.createdAt)}</Text>
-                  </View>
-                )}
-
-                <View style={styles.heroContentPadding}>
-                  {heroArticle.imageUrl ? (
-                    <Text style={styles.heroTimeAgoBelowImage}>
-                      {formatTimeAgo(heroArticle.createdAt)}
-                    </Text>
-                  ) : null}
-                  <Text style={styles.heroTitle}>{heroArticle.title}</Text>
-                  <Text style={styles.heroSummary} numberOfLines={3}>
-                    {heroArticle.summary}
-                  </Text>
-
-                  <View style={styles.heroFooter}>
-                    <View style={styles.sourceWrap}>
-                      <Ionicons name="newspaper-outline" size={13} color="#FFFFFF" style={{ opacity: 0.8, marginRight: 4 }} />
-                      <Text style={styles.heroSourceText}>{heroArticle.source}</Text>
-                      <Text style={styles.heroDot}>•</Text>
-                      <Text style={styles.heroReadTime}>{heroArticle.readTime}</Text>
-                    </View>
-                    <Ionicons name="arrow-forward-circle" size={24} color="#FFFFFF" />
-                  </View>
+      {/* Main Feed */}
+      {loading ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size="small" color={HD.tealPrimary} />
+          <Text style={styles.loadingText}>Loading latest stories...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={remainingArticles}
+          keyExtractor={(item) => item.id}
+          renderItem={renderArticleCard}
+          ListHeaderComponent={renderHeroCard}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: Platform.OS === "ios" ? Math.max(insets.bottom, 16) + 84 : 28 },
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={HD.tealPrimary}
+              colors={[HD.tealPrimary, HD.gold]}
+            />
+          }
+          ListEmptyComponent={
+            !heroArticle ? (
+              <View style={styles.emptyCard}>
+                <View style={styles.emptyIconCircle}>
+                  <Ionicons
+                    name={selectedCategory === "Saved" ? "bookmark-outline" : "newspaper-outline"}
+                    size={28}
+                    color={HD.tealPrimary}
+                  />
                 </View>
-              </TouchableOpacity>
-            )}
-
-            {/* List Section Heading */}
-            {filteredArticles.length > 0 && (
-              <View style={styles.sectionHeadingRow}>
-                <Text style={styles.sectionHeadingText}>
-                  {selectedCategory === "All"
-                    ? "Latest Articles"
-                    : selectedCategory === "Saved"
-                    ? "Saved Bookmarks"
-                    : `${selectedCategory} News`}
+                <Text style={styles.emptyTitle}>
+                  {selectedCategory === "Saved"
+                    ? "No Saved Stories Yet"
+                    : search.trim()
+                    ? "No Matching Articles"
+                    : "No Stories Available"}
                 </Text>
-                <Text style={styles.sectionCountText}>{filteredArticles.length} stories</Text>
+                <Text style={styles.emptySub}>
+                  {selectedCategory === "Saved"
+                    ? "Tap the bookmark icon on any story to save it for offline reading."
+                    : search.trim()
+                    ? `Try a different keyword instead of "${search}".`
+                    : "Pull down to refresh and check for new updates."}
+                </Text>
               </View>
-            )}
-          </>
-        }
-        ListEmptyComponent={
-          !loading ? (
-            <View style={styles.emptyContainer}>
-              <View style={styles.emptyIconCircle}>
-                <Ionicons name="newspaper-outline" size={36} color={Colors.textMuted} />
-              </View>
-              <Text style={styles.emptyTitle}>No Articles Found</Text>
-              <Text style={styles.emptySub}>
-                {selectedCategory === "Saved"
-                  ? "You haven't bookmarked any articles yet. Tap the bookmark icon on any story to save it."
-                  : search.trim()
-                  ? `No news matching "${search}". Try searching for another topic.`
-                  : "Check back later for fresh Islamic and Ummah updates."}
-              </Text>
-            </View>
-          ) : null
-        }
-      />
+            ) : null
+          }
+        />
+      )}
 
-      {/* FULL ARTICLE DETAIL MODAL */}
+      {/* Modern Full-Screen Editorial Article Reader Modal */}
       <Modal
         visible={!!selectedArticle}
         animationType="slide"
-        transparent={true}
         onRequestClose={() => setSelectedArticle(null)}
       >
-        <View style={styles.modalOverlay}>
-          <Pressable style={styles.modalBackdrop} onPress={() => setSelectedArticle(null)} />
-          <View style={[styles.modalSheet, { maxHeight: "90%", paddingBottom: Math.max(insets.bottom, 20) }]}>
-            {/* Sheet Handle */}
-            <View style={styles.sheetHandle} />
+        {selectedArticle && (
+          <View style={styles.readerContainer}>
+            <StatusBar style="light" />
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 90 }}
+            >
+              {/* Hero Cover */}
+              <View style={styles.readerHeroWrap}>
+                {selectedArticle.imageUrl ? (
+                  <Image
+                    source={{ uri: selectedArticle.imageUrl }}
+                    style={styles.readerHeroImage}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <LinearGradient
+                    colors={[HD.tealBright, HD.tealPrimary, HD.tealDeep]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.readerHeroImage}
+                  />
+                )}
+                <LinearGradient
+                  colors={["rgba(5, 36, 34, 0.58)", "transparent", "rgba(5, 36, 34, 0.72)"]}
+                  style={StyleSheet.absoluteFill}
+                />
 
-            {selectedArticle && (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
-                {/* Header Actions */}
-                <View style={styles.sheetHeaderRow}>
+                {/* Floating Reader Controls */}
+                <View style={[styles.readerTopBar, { top: Math.max(insets.top, 12) + 6 }]}>
+                  <TouchableOpacity
+                    onPress={() => setSelectedArticle(null)}
+                    style={styles.readerControlBtn}
+                    activeOpacity={0.78}
+                  >
+                    <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
+                  </TouchableOpacity>
+
+                  <View style={styles.readerTopRight}>
+                    <TouchableOpacity
+                      onPress={() => handleShareArticle(selectedArticle)}
+                      style={styles.readerControlBtn}
+                      activeOpacity={0.78}
+                    >
+                      <Ionicons name="share-social-outline" size={19} color="#FFFFFF" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleToggleBookmark(selectedArticle.id)}
+                      style={[
+                        styles.readerControlBtn,
+                        isSelectedArticleSaved && styles.readerControlBtnActive,
+                      ]}
+                      activeOpacity={0.78}
+                    >
+                      <Ionicons
+                        name={isSelectedArticleSaved ? "bookmark" : "bookmark-outline"}
+                        size={19}
+                        color={isSelectedArticleSaved ? HD.tealDeep : "#FFFFFF"}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Category badge over image bottom */}
+                <View style={styles.readerCatWrap}>
                   <View
                     style={[
-                      styles.categoryBadge,
+                      styles.heroCatPill,
                       {
-                        backgroundColor: `${CATEGORY_COLORS[selectedArticle.category] || Colors.primary}18`,
+                        backgroundColor:
+                          CATEGORY_COLORS[selectedArticle.category] || HD.tealPrimary,
                       },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.categoryBadgeText,
-                        { color: CATEGORY_COLORS[selectedArticle.category] || Colors.primary },
-                      ]}
-                    >
-                      {selectedArticle.category}
+                    <Text style={styles.heroCatText}>{selectedArticle.category}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Reader Article Body */}
+              <View style={styles.readerBodyCard}>
+                <Text style={styles.readerTitle}>{selectedArticle.title}</Text>
+
+                {/* Metadata Strip */}
+                <View style={styles.readerMetaStrip}>
+                  <View style={styles.readerMetaItem}>
+                    <Ionicons name="newspaper-outline" size={14} color={HD.tealPrimary} />
+                    <Text style={styles.readerMetaText} numberOfLines={1}>
+                      {selectedArticle.source}
                     </Text>
                   </View>
-
-                  <View style={styles.sheetActionsRight}>
-                    <TouchableOpacity
-                      style={styles.sheetActionCircle}
-                      onPress={() => handleShareArticle(selectedArticle)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name="share-social-outline" size={18} color={Colors.primary} />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.sheetActionCircle}
-                      onPress={() => handleToggleBookmark(selectedArticle.id)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons
-                        name={savedIds.includes(selectedArticle.id) ? "bookmark" : "bookmark-outline"}
-                        size={18}
-                        color={savedIds.includes(selectedArticle.id) ? Colors.primary : Colors.textSecondary}
-                      />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.sheetActionCircle}
-                      onPress={() => setSelectedArticle(null)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name="close" size={20} color={Colors.textSecondary} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                {/* Article Cover Image */}
-                {selectedArticle.imageUrl ? (
-                  <View style={styles.sheetImageWrap}>
-                    <Image
-                      source={{ uri: selectedArticle.imageUrl }}
-                      style={styles.sheetImage}
-                      resizeMode="cover"
-                    />
-                  </View>
-                ) : null}
-
-                {/* Article Title */}
-                <Text style={styles.sheetArticleTitle}>{selectedArticle.title}</Text>
-
-                {/* Meta Source & Timestamp */}
-                <View style={styles.sheetMetaRow}>
-                  <View style={styles.sheetAuthorBox}>
-                    <Ionicons name="newspaper" size={14} color={Colors.primary} style={{ marginRight: 6 }} />
-                    <Text style={styles.sheetSourceText}>{selectedArticle.source}</Text>
-                  </View>
-                  <Text style={styles.sheetTimeText}>
-                    {formatTimeAgo(selectedArticle.createdAt)} • {selectedArticle.readTime}
+                  <View style={styles.metaDot} />
+                  <Text style={styles.readerMetaTextMuted}>
+                    {formatTimeAgo(selectedArticle.createdAt)}
+                  </Text>
+                  <View style={styles.metaDot} />
+                  <Text style={styles.readerMetaTextMuted}>
+                    {selectedArticle.readTime}
                   </Text>
                 </View>
 
-                <View style={styles.sheetDivider} />
-
-                {/* Summary Callout Box */}
-                <View style={styles.summaryCallout}>
-                  <Ionicons name="information-circle-outline" size={18} color={Colors.primary} style={{ marginRight: 8, marginTop: 1 }} />
-                  <Text style={styles.summaryCalloutText}>{selectedArticle.summary}</Text>
+                {/* Summary Callout */}
+                <View style={styles.readerSummaryBox}>
+                  <Text style={styles.readerSummaryText}>{selectedArticle.summary}</Text>
                 </View>
 
-                {/* Full Article Content */}
-                <Text style={styles.sheetBodyText}>
+                {/* Full Content */}
+                <Text style={styles.readerContentText}>
                   {selectedArticle.content || selectedArticle.summary}
                 </Text>
+              </View>
+            </ScrollView>
 
-                {/* Footer Tag & Info */}
-                <View style={styles.sheetFooterNotice}>
-                  <Ionicons name="shield-checkmark-outline" size={15} color={Colors.textMuted} style={{ marginRight: 6 }} />
-                  <Text style={styles.sheetNoticeText}>
-                    Verified Islamic & Ummah news bulletin published on Salah Times News Network.
-                  </Text>
-                </View>
-              </ScrollView>
-            )}
+            {/* Fixed Bottom Reader Action Bar */}
+            <View
+              style={[
+                styles.readerBottomBar,
+                { paddingBottom: Math.max(insets.bottom, 12) + 6 },
+              ]}
+            >
+              <TouchableOpacity
+                onPress={() => handleToggleBookmark(selectedArticle.id)}
+                activeOpacity={0.82}
+                style={[
+                  styles.readerSecondaryBtn,
+                  isSelectedArticleSaved && styles.readerSecondaryBtnSaved,
+                ]}
+              >
+                <Ionicons
+                  name={isSelectedArticleSaved ? "bookmark" : "bookmark-outline"}
+                  size={18}
+                  color={isSelectedArticleSaved ? HD.tealPrimary : HD.ink}
+                />
+                <Text
+                  style={[
+                    styles.readerSecondaryBtnText,
+                    isSelectedArticleSaved && { color: HD.tealPrimary },
+                  ]}
+                >
+                  {isSelectedArticleSaved ? "Saved" : "Save"}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => handleShareArticle(selectedArticle)}
+                activeOpacity={0.85}
+                style={styles.readerPrimaryBtn}
+              >
+                <Ionicons name="share-social-outline" size={18} color="#FFFFFF" />
+                <Text style={styles.readerPrimaryBtnText}>Share Story</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        )}
       </Modal>
     </SafeAreaView>
   );
@@ -584,497 +694,635 @@ export default function NewsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: HD.canvas,
   },
+
+  // Header
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: Colors.background,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
   headerLeft: {
     flex: 1,
+    paddingRight: 10,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   headerTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 22,
-    color: "#1A2E1A",
+    color: HD.ink,
+  },
+  liveCountPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: HD.tealBright,
+  },
+  liveCountText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 11,
+    color: HD.tealPrimary,
   },
   headerSubtitle: {
     fontFamily: "Poppins_400Regular",
     fontSize: 12,
-    color: Colors.textMuted,
-    marginTop: -2,
+    color: HD.inkSubtle,
+    marginTop: 1,
   },
-  headerRightActions: {
+  headerRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#FFFFFF",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: HD.surface,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#EAEFE8",
   },
-  adminManageBtn: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+  headerIconBtnActive: {
+    backgroundColor: HD.tealPrimary,
+    borderColor: HD.tealPrimary,
+  },
+  adminBtn: {
+    backgroundColor: HD.tealDeep,
+    borderColor: HD.tealDeep,
   },
 
-  /* Search Bar */
-  searchBarWrap: {
+  // Search
+  searchWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 16,
-    marginBottom: 8,
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === "ios" ? 8 : 4,
-    borderRadius: 12,
+    backgroundColor: HD.surface,
+    marginHorizontal: 18,
+    marginBottom: 10,
+    borderRadius: 15,
+    paddingHorizontal: 13,
+    paddingVertical: Platform.OS === "ios" ? 10 : 7,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: HD.tealBorder,
   },
   searchInput: {
     flex: 1,
-    fontFamily: "Poppins_400Regular",
-    fontSize: 13,
-    color: "#1A2E1A",
+    fontFamily: "Poppins_500Medium",
+    fontSize: 13.5,
+    color: HD.ink,
     padding: 0,
   },
 
-  /* Category Chips */
-  categoryContainer: {
+  // Category Chips
+  categoryBar: {
     marginBottom: 10,
   },
-  categoryScrollContent: {
-    paddingHorizontal: 16,
+  categoryScroll: {
+    paddingHorizontal: 18,
     gap: 8,
-    flexDirection: "row",
-    alignItems: "center",
+    paddingVertical: 2,
   },
   chipPill: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: HD.surface,
     borderWidth: 1,
-    borderColor: "#E5ECE5",
+    borderColor: HD.cardBorder,
+  },
+  savedChip: {
+    backgroundColor: HD.goldSoft,
+    borderColor: HD.goldBorder,
   },
   chipPillActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: HD.tealPrimary,
+    borderColor: HD.tealPrimary,
   },
   chipText: {
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: HD.inkMuted,
   },
   chipTextActive: {
     color: "#FFFFFF",
-    fontFamily: "Poppins_600SemiBold",
   },
 
-  /* Feed List */
+  // Feed
   listContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
+    paddingTop: 4,
+  },
+  loadingWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  loadingText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 13,
+    color: HD.inkMuted,
   },
 
-  /* Featured Hero Card */
-  heroCard: {
-    backgroundColor: "#0D7377",
-    borderRadius: 18,
-    overflow: "hidden",
-    marginBottom: 16,
-    shadowColor: "#0D7377",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 3,
+  // Hero Editorial Card
+  heroWrap: {
+    marginBottom: 6,
   },
-  heroImageWrap: {
-    width: "100%",
-    height: 165,
+  heroCard: {
+    height: 256,
+    borderRadius: 24,
+    overflow: "hidden",
     position: "relative",
-    backgroundColor: "#084245",
+    backgroundColor: HD.tealDeep,
+    borderWidth: 1,
+    borderColor: "rgba(9, 84, 86, 0.18)",
+    marginBottom: 18,
   },
   heroImage: {
+    ...StyleSheet.absoluteFillObject,
     width: "100%",
     height: "100%",
   },
-  heroImageOverlay: {
+  heroScrim: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(13, 115, 119, 0.25)",
   },
-  heroFloatingBadges: {
-    position: "absolute",
-    top: 12,
-    left: 12,
+  heroTopRow: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: 8,
-  },
-  heroContentPadding: {
-    padding: 16,
-  },
-  heroTimeAgoBelowImage: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 11,
-    color: "rgba(255, 255, 255, 0.75)",
-    marginBottom: 6,
-  },
-  heroBadgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 16,
-    marginBottom: 10,
+    paddingTop: 14,
   },
-  heroBreakingBadge: {
+  featuredBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#DC2626",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+    gap: 5,
+    backgroundColor: "rgba(5, 36, 34, 0.65)",
+    borderWidth: 1,
+    borderColor: "rgba(238, 208, 130, 0.5)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
-  breakingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#FFFFFF",
-    marginRight: 4,
-  },
-  breakingText: {
+  featuredBadgeText: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 9.5,
-    color: "#FFFFFF",
-    letterSpacing: 0.5,
+    fontSize: 10,
+    color: HD.goldBright,
+    letterSpacing: 0.7,
   },
-  heroTimeAgo: {
-    fontFamily: "Poppins_400Regular",
+  heroActions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  heroActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(5, 36, 34, 0.55)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.25)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroActionBtnActive: {
+    backgroundColor: HD.goldBright,
+    borderColor: HD.gold,
+  },
+  heroBottomContent: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 16,
+  },
+  heroCategoryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 8,
+  },
+  heroCatPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  heroCatText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 10,
+    color: "#FFFFFF",
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
+  heroMetaText: {
+    fontFamily: "Poppins_500Medium",
     fontSize: 11,
-    color: "rgba(255, 255, 255, 0.75)",
-    marginLeft: "auto",
+    color: "rgba(255, 255, 255, 0.85)",
   },
   heroTitle: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 16.5,
+    fontSize: 19,
+    lineHeight: 25,
     color: "#FFFFFF",
-    lineHeight: 23,
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  heroSummary: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 12.5,
-    color: "rgba(255, 255, 255, 0.9)",
-    lineHeight: 18,
-    marginBottom: 14,
-  },
-  heroFooter: {
+  heroSourceRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.15)",
-    paddingTop: 10,
+  },
+  heroSourcePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    flex: 1,
+    paddingRight: 10,
   },
   heroSourceText: {
     fontFamily: "Poppins_500Medium",
-    fontSize: 11,
-    color: "#FFFFFF",
+    fontSize: 11.5,
+    color: "rgba(255, 255, 255, 0.88)",
   },
-  heroDot: {
-    color: "rgba(255, 255, 255, 0.5)",
-    marginHorizontal: 4,
-    fontSize: 10,
-  },
-  heroReadTime: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 11,
-    color: "rgba(255, 255, 255, 0.8)",
-  },
-
-  /* Section Heading */
-  sectionHeadingRow: {
+  heroReadCue: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 10,
+    gap: 4,
+    backgroundColor: "rgba(255,255,255,0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(238,208,130,0.4)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
-  sectionHeadingText: {
+  heroReadCueText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 15,
-    color: "#1A2E1A",
-  },
-  sectionCountText: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 12,
-    color: Colors.textMuted,
+    fontSize: 11,
+    color: HD.goldBright,
   },
 
-  /* Article Card */
-  card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+  // Section divider
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  sectionHeaderTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 14,
+    color: HD.tealRich,
+    letterSpacing: 0.2,
+  },
+  sectionHeaderRule: {
+    flex: 1,
+    height: 1,
+    backgroundColor: HD.cardBorder,
+  },
+  sectionHeaderCount: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 11.5,
+    color: HD.inkSubtle,
+  },
+
+  // Compact Editorial Story Cards
+  articleCard: {
+    backgroundColor: HD.surface,
+    borderRadius: 20,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: HD.cardBorder,
   },
-  cardHeaderRow: {
+  articleMainRow: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  categoryBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  categoryBadgeText: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 10.5,
-  },
-  timeAgoText: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  cardBodyRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
     gap: 12,
-    marginBottom: 8,
+    alignItems: "flex-start",
   },
-  cardTextContent: {
+  articleTextCol: {
     flex: 1,
   },
-  cardThumbnail: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    backgroundColor: "#F1F5F0",
-  },
-  cardTitle: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14.5,
-    color: "#1A2E1A",
-    lineHeight: 21,
-    marginBottom: 4,
-  },
-  cardSummary: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  cardFooterRow: {
+  articleTopMeta: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 7,
+  },
+  catBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  catDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  catBadgeText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 10,
+    letterSpacing: 0.2,
+  },
+  timeText: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 10.8,
+    color: HD.inkSubtle,
+  },
+  articleTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 14.5,
+    lineHeight: 20,
+    color: HD.ink,
+    marginBottom: 4,
+  },
+  articleSummary: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 12,
+    lineHeight: 17,
+    color: HD.inkMuted,
+  },
+  articleThumb: {
+    width: 88,
+    height: 88,
+    borderRadius: 14,
+    backgroundColor: HD.tealSoft,
+    marginTop: 2,
+  },
+  articleThumbFallback: {
+    width: 88,
+    height: 88,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 2,
+  },
+  articleFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 12,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: "#F3F6F2",
-    paddingTop: 8,
+    borderTopColor: "#EEF3F1",
   },
   sourceWrap: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
+    paddingRight: 8,
   },
   sourceText: {
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
-    color: Colors.textMuted,
-    maxWidth: 140,
+    color: HD.tealRich,
+    flexShrink: 1,
   },
-  dotSeparator: {
-    color: Colors.textMuted,
-    marginHorizontal: 4,
-    fontSize: 10,
+  metaDot: {
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: HD.gold,
+    marginHorizontal: 7,
   },
   readTimeText: {
     fontFamily: "Poppins_400Regular",
     fontSize: 11,
-    color: Colors.textMuted,
+    color: HD.inkSubtle,
   },
-  cardActionsRow: {
+  cardActions: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  iconActionBtn: {
-    padding: 4,
-  },
-
-  /* Empty State */
-  emptyContainer: {
+  actionCircleBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: HD.canvas,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 40,
-    paddingHorizontal: 24,
+  },
+  actionCircleBtnSaved: {
+    backgroundColor: HD.tealSoft,
+    borderColor: HD.tealBorder,
+  },
+
+  // Empty State
+  emptyCard: {
+    backgroundColor: HD.surface,
+    borderRadius: 22,
+    padding: 32,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
+    marginTop: 16,
   },
   emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: "#F3F7F4",
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
   },
   emptyTitle: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 16,
-    color: "#1A2E1A",
-    marginBottom: 6,
+    fontFamily: "Poppins_700Bold",
+    fontSize: 15,
+    color: HD.ink,
+    marginBottom: 4,
   },
   emptySub: {
     fontFamily: "Poppins_400Regular",
     fontSize: 12.5,
-    color: Colors.textMuted,
+    color: HD.inkMuted,
     textAlign: "center",
     lineHeight: 18,
   },
 
-  /* Article Detail Modal */
-  modalOverlay: {
+  // Full-Screen Article Reader
+  readerContainer: {
     flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0, 0, 0, 0.45)",
+    backgroundColor: HD.canvas,
   },
-  modalBackdrop: {
-    flex: 1,
-  },
-  modalSheet: {
-    backgroundColor: "#FFFFFF",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#E2E8F0",
-    alignSelf: "center",
-    marginBottom: 14,
-  },
-  sheetScroll: {
-    paddingBottom: 20,
-  },
-  sheetHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 12,
-  },
-  sheetActionsRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  sheetActionCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "#F4F7F4",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sheetImageWrap: {
+  readerHeroWrap: {
     width: "100%",
-    height: 190,
-    borderRadius: 14,
-    overflow: "hidden",
-    marginBottom: 14,
-    backgroundColor: "#F1F5F0",
+    height: 290,
+    position: "relative",
+    backgroundColor: HD.tealDeep,
   },
-  sheetImage: {
+  readerHeroImage: {
     width: "100%",
     height: "100%",
   },
-  sheetArticleTitle: {
-    fontFamily: "Poppins_700Bold",
-    fontSize: 18,
-    color: "#1A2E1A",
-    lineHeight: 25,
-    marginBottom: 10,
-  },
-  sheetMetaRow: {
+  readerTopBar: {
+    position: "absolute",
+    left: 16,
+    right: 16,
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
-  },
-  sheetAuthorBox: {
-    flexDirection: "row",
     alignItems: "center",
   },
-  sheetSourceText: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 12,
-    color: Colors.primary,
-  },
-  sheetTimeText: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  sheetDivider: {
-    height: 1,
-    backgroundColor: "#EEF2E8",
-    marginBottom: 14,
-  },
-  summaryCallout: {
+  readerTopRight: {
     flexDirection: "row",
-    backgroundColor: "#F2F9F9",
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 16,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
+    gap: 10,
   },
-  summaryCalloutText: {
-    flex: 1,
-    fontFamily: "Poppins_500Medium",
-    fontSize: 12.5,
-    color: "#0F4648",
-    lineHeight: 18,
-  },
-  sheetBodyText: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 14,
-    color: "#2D3748",
-    lineHeight: 22,
-    marginBottom: 20,
-  },
-  sheetFooterNotice: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FAFBF8",
-    borderRadius: 10,
-    padding: 10,
+  readerControlBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(5, 36, 34, 0.55)",
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "rgba(255,255,255,0.28)",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  sheetNoticeText: {
-    flex: 1,
+  readerControlBtnActive: {
+    backgroundColor: HD.goldBright,
+    borderColor: HD.gold,
+  },
+  readerCatWrap: {
+    position: "absolute",
+    left: 20,
+    bottom: 34,
+  },
+  readerBodyCard: {
+    backgroundColor: HD.canvas,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    marginTop: -22,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+  },
+  readerTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 22,
+    lineHeight: 30,
+    color: HD.ink,
+    marginBottom: 12,
+  },
+  readerMetaStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    paddingBottom: 14,
+    marginBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: HD.cardBorder,
+  },
+  readerMetaItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    flexShrink: 1,
+  },
+  readerMetaText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12.5,
+    color: HD.tealRich,
+  },
+  readerMetaTextMuted: {
     fontFamily: "Poppins_400Regular",
-    fontSize: 11,
-    color: Colors.textMuted,
-    lineHeight: 15,
+    fontSize: 12,
+    color: HD.inkSubtle,
+  },
+  readerSummaryBox: {
+    backgroundColor: HD.tealSoft,
+    borderLeftWidth: 4,
+    borderLeftColor: HD.tealPrimary,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 18,
+  },
+  readerSummaryText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 14,
+    lineHeight: 22,
+    color: HD.tealDeep,
+  },
+  readerContentText: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 15,
+    lineHeight: 25,
+    color: HD.ink,
+  },
+  readerBottomBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: "row",
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    backgroundColor: HD.surface,
+    borderTopWidth: 1,
+    borderTopColor: HD.cardBorder,
+  },
+  readerSecondaryBtn: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: HD.canvas,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+  readerSecondaryBtnSaved: {
+    backgroundColor: HD.tealSoft,
+    borderColor: HD.tealBorder,
+  },
+  readerSecondaryBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+    color: HD.ink,
+  },
+  readerPrimaryBtn: {
+    flex: 1.5,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: HD.tealPrimary,
+    borderWidth: 1,
+    borderColor: HD.tealRich,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+  },
+  readerPrimaryBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+    color: "#FFFFFF",
   },
 });
-

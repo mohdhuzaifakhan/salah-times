@@ -4,15 +4,18 @@ export type PrayerKey = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
 export type AlarmSoundOption = "azaan" | "default" | "silent";
 
+export type AlarmDurationOption = 15 | 30 | 45 | 60;
+
 export interface PrayerAlarmConfig {
   enabled: boolean;
-  offsetMinutes: number; // 0 = at prayer time, 5 = 5m before, 10 = 10m before, 15 = 15m before, 20 = 20m before, 30 = 30m before
+  offsetMinutes: number; // 0 = at prayer time, 5/10/15/20/30 = minutes before
   sound: AlarmSoundOption;
 }
 
 export interface AlarmSettings {
   globalEnabled: boolean;
   vibrate: boolean;
+  alarmDurationSeconds: AlarmDurationOption;
   prayers: Record<PrayerKey, PrayerAlarmConfig>;
 }
 
@@ -29,44 +32,73 @@ export const PRAYER_DISPLAY_NAMES: Record<PrayerKey, string> = {
 };
 
 export const OFFSET_OPTIONS = [
-  { label: "At Prayer Time (0m)", value: 0 },
-  { label: "5 mins before", value: 5 },
-  { label: "10 mins before", value: 10 },
-  { label: "15 mins before", value: 15 },
-  { label: "20 mins before", value: 20 },
-  { label: "30 mins before", value: 30 },
+  { label: "Exact Time", value: 0 },
+  { label: "5m before", value: 5 },
+  { label: "10m before", value: 10 },
+  { label: "15m before", value: 15 },
+  { label: "20m before", value: 20 },
+  { label: "30m before", value: 30 },
+];
+
+export const DURATION_OPTIONS: { label: string; value: AlarmDurationOption }[] = [
+  { label: "15s", value: 15 },
+  { label: "30s", value: 30 },
+  { label: "45s", value: 45 },
+  { label: "60s", value: 60 },
 ];
 
 export const DEFAULT_ALARM_SETTINGS: AlarmSettings = {
   globalEnabled: true,
   vibrate: true,
+  alarmDurationSeconds: 30,
   prayers: {
-    fajr: { enabled: true, offsetMinutes: 10, sound: "azaan" },
-    dhuhr: { enabled: true, offsetMinutes: 10, sound: "azaan" },
-    asr: { enabled: true, offsetMinutes: 10, sound: "azaan" },
-    maghrib: { enabled: true, offsetMinutes: 10, sound: "azaan" },
-    isha: { enabled: true, offsetMinutes: 10, sound: "azaan" },
+    fajr: { enabled: true, offsetMinutes: 0, sound: "azaan" },
+    dhuhr: { enabled: true, offsetMinutes: 0, sound: "azaan" },
+    asr: { enabled: true, offsetMinutes: 0, sound: "azaan" },
+    maghrib: { enabled: true, offsetMinutes: 0, sound: "azaan" },
+    isha: { enabled: true, offsetMinutes: 0, sound: "azaan" },
   },
 };
 
+function sanitizeConfig(
+  cfg: Partial<PrayerAlarmConfig> | undefined,
+  fallback: PrayerAlarmConfig
+): PrayerAlarmConfig {
+  const validSounds: AlarmSoundOption[] = ["azaan", "default", "silent"];
+  return {
+    enabled: typeof cfg?.enabled === "boolean" ? cfg.enabled : fallback.enabled,
+    offsetMinutes:
+      typeof cfg?.offsetMinutes === "number" && cfg.offsetMinutes >= 0 && cfg.offsetMinutes <= 120
+        ? Math.round(cfg.offsetMinutes)
+        : fallback.offsetMinutes,
+    sound: cfg?.sound && validSounds.includes(cfg.sound) ? cfg.sound : fallback.sound,
+  };
+}
+
 /**
- * Loads current alarm settings from AsyncStorage.
+ * Loads current alarm settings from AsyncStorage with strict validation.
  */
 export async function getAlarmSettings(): Promise<AlarmSettings> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_ALARM_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<AlarmSettings>;
+    const validDurations: AlarmDurationOption[] = [15, 30, 45, 60];
+    const duration =
+      parsed.alarmDurationSeconds && validDurations.includes(parsed.alarmDurationSeconds)
+        ? parsed.alarmDurationSeconds
+        : DEFAULT_ALARM_SETTINGS.alarmDurationSeconds;
 
     return {
       globalEnabled: parsed.globalEnabled ?? DEFAULT_ALARM_SETTINGS.globalEnabled,
       vibrate: parsed.vibrate ?? DEFAULT_ALARM_SETTINGS.vibrate,
+      alarmDurationSeconds: duration,
       prayers: {
-        fajr: { ...DEFAULT_ALARM_SETTINGS.prayers.fajr, ...parsed.prayers?.fajr },
-        dhuhr: { ...DEFAULT_ALARM_SETTINGS.prayers.dhuhr, ...parsed.prayers?.dhuhr },
-        asr: { ...DEFAULT_ALARM_SETTINGS.prayers.asr, ...parsed.prayers?.asr },
-        maghrib: { ...DEFAULT_ALARM_SETTINGS.prayers.maghrib, ...parsed.prayers?.maghrib },
-        isha: { ...DEFAULT_ALARM_SETTINGS.prayers.isha, ...parsed.prayers?.isha },
+        fajr: sanitizeConfig(parsed.prayers?.fajr, DEFAULT_ALARM_SETTINGS.prayers.fajr),
+        dhuhr: sanitizeConfig(parsed.prayers?.dhuhr, DEFAULT_ALARM_SETTINGS.prayers.dhuhr),
+        asr: sanitizeConfig(parsed.prayers?.asr, DEFAULT_ALARM_SETTINGS.prayers.asr),
+        maghrib: sanitizeConfig(parsed.prayers?.maghrib, DEFAULT_ALARM_SETTINGS.prayers.maghrib),
+        isha: sanitizeConfig(parsed.prayers?.isha, DEFAULT_ALARM_SETTINGS.prayers.isha),
       },
     };
   } catch (error) {
@@ -98,10 +130,10 @@ export async function updatePrayerAlarmConfig(
     ...current,
     prayers: {
       ...current.prayers,
-      [prayer]: {
-        ...current.prayers[prayer],
-        ...patch,
-      },
+      [prayer]: sanitizeConfig(
+        { ...current.prayers[prayer], ...patch },
+        DEFAULT_ALARM_SETTINGS.prayers[prayer]
+      ),
     },
   };
   await saveAlarmSettings(updated);

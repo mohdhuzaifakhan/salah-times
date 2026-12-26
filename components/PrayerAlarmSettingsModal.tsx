@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   Modal,
   View,
@@ -11,10 +11,9 @@ import {
   AppState,
   AppStateStatus,
 } from "react-native";
-import Colors from "@/constants/colors";
 import * as Haptics from "expo-haptics";
 import * as IntentLauncher from "expo-intent-launcher";
-import notifee, { AuthorizationStatus } from "@notifee/react-native";
+import notifee from "@notifee/react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
@@ -32,10 +31,16 @@ import {
   VolumeX,
   X,
   RotateCw,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Trash2,
 } from "lucide-react-native";
 import {
+  AlarmDurationOption,
   AlarmSettings,
   DEFAULT_ALARM_SETTINGS,
+  DURATION_OPTIONS,
   getAlarmSettings,
   OFFSET_OPTIONS,
   PRAYER_DISPLAY_NAMES,
@@ -44,12 +49,71 @@ import {
   updateGlobalAlarmSetting,
   updatePrayerAlarmConfig,
 } from "@/lib/alarm-settings";
-import { refreshPrimaryMasjidNotifications, triggerPrayerAlarm } from "@/lib/notifications";
+import {
+  AlarmPermissionStatus,
+  clearScheduledNotifications,
+  getAlarmPermissionStatus,
+  getScheduledPrayerAlarmsSummary,
+  refreshPrimaryMasjidNotifications,
+  ScheduledAlarmInfo,
+  triggerPrayerAlarm,
+} from "@/lib/notifications";
+import { showCustomAlert } from "@/lib/custom-alert";
+
+const HD = {
+  tealDeep: "#053B3D",
+  tealRich: "#095456",
+  tealPrimary: "#0D7377",
+  tealBright: "#14A3A8",
+  tealSoft: "#E6F4F4",
+  tealBorder: "#B8DCDE",
+  goldDeep: "#B88924",
+  gold: "#D4A843",
+  goldBright: "#EED082",
+  goldSoft: "#FDF6E3",
+  goldBorder: "#F0DFB0",
+  emerald: "#059669",
+  emeraldSoft: "#ECFDF5",
+  emeraldBorder: "#A7F3D0",
+  amber: "#D97706",
+  amberSoft: "#FFFBEB",
+  amberBorder: "#FDE68A",
+  danger: "#DC2626",
+  dangerSoft: "#FEF2F2",
+  dangerBorder: "#FECACA",
+  ink: "#102420",
+  inkMuted: "#4A605B",
+  inkSubtle: "#7A908A",
+  surface: "#FFFFFF",
+  canvas: "#F7FAF8",
+  cardBorder: "rgba(9, 84, 86, 0.12)",
+};
 
 interface Props {
   visible: boolean;
   onClose: () => void;
   primaryMasjidName?: string;
+}
+
+function formatAlarmTimestamp(ts: number): string {
+  const d = new Date(ts);
+  const now = new Date();
+  const isToday = d.toDateString() === now.toDateString();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  const isTomorrow = d.toDateString() === tomorrow.toDateString();
+
+  const dayLabel = isToday
+    ? "Today"
+    : isTomorrow
+    ? "Tomorrow"
+    : d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short" });
+  const timeLabel = d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  return `${dayLabel}, ${timeLabel}`;
 }
 
 export const PrayerAlarmSettingsModal: React.FC<Props> = ({
@@ -59,119 +123,127 @@ export const PrayerAlarmSettingsModal: React.FC<Props> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const [settings, setSettings] = useState<AlarmSettings>(DEFAULT_ALARM_SETTINGS);
-  const [loading, setLoading] = useState(true);
-  const [hasExactAlarmPerm, setHasExactAlarmPerm] = useState<boolean>(true);
-  const [checkingPerms, setCheckingPerms] = useState<boolean>(false);
+  const [perms, setPerms] = useState<AlarmPermissionStatus>({
+    notificationsGranted: true,
+    exactAlarmGranted: true,
+  });
+  const [scheduledAlarms, setScheduledAlarms] = useState<ScheduledAlarmInfo[]>([]);
+  const [showAllScheduled, setShowAllScheduled] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
-  const loadSettingsAndPermissions = async () => {
-    setLoading(true);
-    setCheckingPerms(true);
+  const loadAll = useCallback(async () => {
     try {
-      const data = await getAlarmSettings();
+      const [data, permStatus, upcoming] = await Promise.all([
+        getAlarmSettings(),
+        getAlarmPermissionStatus(),
+        getScheduledPrayerAlarmsSummary(),
+      ]);
       setSettings(data);
-
-      if (Platform.OS === "android") {
-        const notifSettings = await notifee.getNotificationSettings();
-        const isGranted = notifSettings.authorizationStatus >= AuthorizationStatus.AUTHORIZED;
-        setHasExactAlarmPerm(isGranted);
-      } else {
-        setHasExactAlarmPerm(true);
-      }
+      setPerms(permStatus);
+      setScheduledAlarms(upcoming);
     } catch {
-      setHasExactAlarmPerm(true);
-    } finally {
-      setLoading(false);
-      setCheckingPerms(false);
+      // ignore
     }
-  };
+  }, []);
 
-  // Initial load and AppState listener so returning from System Settings refreshes status immediately
+  const syncAndReload = useCallback(async () => {
+    setSyncing(true);
+    try {
+      await refreshPrimaryMasjidNotifications();
+      const upcoming = await getScheduledPrayerAlarmsSummary();
+      setScheduledAlarms(upcoming);
+    } finally {
+      setSyncing(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!visible) return;
-
-    void loadSettingsAndPermissions();
-
-    const subscription = AppState.addEventListener("change", (nextAppState: AppStateStatus) => {
-      if (nextAppState === "active") {
-        void loadSettingsAndPermissions();
+    void loadAll();
+    const sub = AppState.addEventListener("change", (nextState: AppStateStatus) => {
+      if (nextState === "active") {
+        void loadAll();
       }
     });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [visible]);
+    return () => sub.remove();
+  }, [visible, loadAll]);
 
   const handleToggleGlobal = async (val: boolean) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const updated = await updateGlobalAlarmSetting({ globalEnabled: val });
     setSettings(updated);
-    void refreshPrimaryMasjidNotifications();
+    await syncAndReload();
   };
 
   const handleToggleVibrate = async (val: boolean) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const updated = await updateGlobalAlarmSetting({ vibrate: val });
     setSettings(updated);
-    void refreshPrimaryMasjidNotifications();
+    await syncAndReload();
+  };
+
+  const handleSelectDuration = async (duration: AlarmDurationOption) => {
+    void Haptics.selectionAsync();
+    const updated = await updateGlobalAlarmSetting({ alarmDurationSeconds: duration });
+    setSettings(updated);
   };
 
   const handleTogglePrayer = async (prayer: PrayerKey, val: boolean) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const updated = await updatePrayerAlarmConfig(prayer, { enabled: val });
     setSettings(updated);
-    void refreshPrimaryMasjidNotifications();
+    await syncAndReload();
   };
 
   const handleSelectOffset = async (prayer: PrayerKey, offsetMinutes: number) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.selectionAsync();
     const updated = await updatePrayerAlarmConfig(prayer, { offsetMinutes });
     setSettings(updated);
-    void refreshPrimaryMasjidNotifications();
+    await syncAndReload();
   };
 
   const handleSelectSound = async (
     prayer: PrayerKey,
     sound: "azaan" | "default" | "silent"
   ) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.selectionAsync();
     const updated = await updatePrayerAlarmConfig(prayer, { sound });
     setSettings(updated);
-    void refreshPrimaryMasjidNotifications();
+    await syncAndReload();
   };
 
-  const handleRequestOrOpenSettings = async () => {
+  const handleGrantNotifications = async () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      const notifSettings = await notifee.requestPermission();
-      if (notifSettings.authorizationStatus >= AuthorizationStatus.AUTHORIZED) {
-        setHasExactAlarmPerm(true);
-        void loadSettingsAndPermissions();
+      await notifee.requestPermission();
+      const updated = await getAlarmPermissionStatus();
+      setPerms(updated);
+      if (updated.notificationsGranted) {
+        await syncAndReload();
         return;
       }
     } catch {
-      // Ignore request error
+      // ignore
     }
+    if (Platform.OS === "android") {
+      try {
+        await IntentLauncher.startActivityAsync(
+          IntentLauncher.ActivityAction.APP_NOTIFICATION_SETTINGS,
+          { extra: { "android.provider.extra.APP_PACKAGE": "com.huzaifa.salahtimes" } }
+        );
+      } catch {
+        // ignore
+      }
+    }
+  };
 
+  const handleGrantExactAlarm = async () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (Platform.OS === "android") {
       try {
         await notifee.openAlarmPermissionSettings();
       } catch {
-        try {
-          void IntentLauncher.startActivityAsync(
-            IntentLauncher.ActivityAction.APP_NOTIFICATION_SETTINGS,
-            {
-              extra: { "android.provider.extra.APP_PACKAGE": "com.huzaifa.salahtimes" },
-            }
-          );
-        } catch {
-          void IntentLauncher.startActivityAsync(
-            IntentLauncher.ActivityAction.APPLICATION_DETAILS_SETTINGS,
-            {
-              data: "package:com.huzaifa.salahtimes",
-            }
-          );
-        }
+        // ignore
       }
     }
   };
@@ -182,34 +254,49 @@ export const PrayerAlarmSettingsModal: React.FC<Props> = ({
       try {
         await notifee.openBatteryOptimizationSettings();
       } catch {
-        // Ignore error
+        // ignore
       }
     }
   };
 
+  const handleClearAllAlarms = async () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await clearScheduledNotifications();
+    const updated = await updateGlobalAlarmSetting({ globalEnabled: false });
+    setSettings(updated);
+    setScheduledAlarms([]);
+    showCustomAlert("Alarms Cleared", "All scheduled prayer alarms have been turned off and canceled.");
+  };
+
   const handleTestAzaan = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    void triggerPrayerAlarm("Test Prayer", primaryMasjidName || "Primary Masjid");
+    void triggerPrayerAlarm(
+      "Test Prayer",
+      primaryMasjidName || "Primary Masjid",
+      0,
+      settings.alarmDurationSeconds
+    );
   };
 
   const getPrayerIcon = (key: PrayerKey, color: string) => {
     switch (key) {
       case "fajr":
-        return <Sunrise size={20} color={color} />;
+        return <Sunrise size={19} color={color} />;
       case "dhuhr":
-        return <Sun size={20} color={color} />;
+        return <Sun size={19} color={color} />;
       case "asr":
-        return <CloudSun size={20} color={color} />;
+        return <CloudSun size={19} color={color} />;
       case "maghrib":
-        return <Sunset size={20} color={color} />;
+        return <Sunset size={19} color={color} />;
       case "isha":
-        return <Moon size={20} color={color} />;
-      default:
-        return <Sun size={20} color={color} />;
+        return <Moon size={19} color={color} />;
     }
   };
 
   if (!visible) return null;
+
+  const nextAlarm = scheduledAlarms[0];
+  const visibleUpcoming = showAllScheduled ? scheduledAlarms.slice(0, 15) : scheduledAlarms.slice(0, 3);
 
   return (
     <Modal
@@ -219,47 +306,147 @@ export const PrayerAlarmSettingsModal: React.FC<Props> = ({
       onRequestClose={onClose}
     >
       <View style={[styles.container, { paddingTop: Platform.OS === "android" ? insets.top : 0 }]}>
-        {/* Modal Header */}
+        {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.headerIconWrap}>
-              <Bell size={20} color={Colors.primary} />
+              <Bell size={19} color={HD.tealPrimary} />
             </View>
             <View>
               <Text style={styles.headerTitle}>Namaz Alarm Settings</Text>
-              <Text style={styles.headerSubtitle}>
-                Configure Azaan & reminders for each prayer
+              <Text style={styles.headerSubtitle} numberOfLines={1}>
+                {primaryMasjidName ? `Synced to ${primaryMasjidName}` : "Set a Primary Masjid for exact times"}
               </Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.closeButton} onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-            <X size={20} color={Colors.textSecondary} />
+          <TouchableOpacity
+            style={styles.closeButton}
+            onPress={onClose}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <X size={19} color={HD.inkMuted} />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 60 }}
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 20) + 40 }}
           showsVerticalScrollIndicator={false}
         >
+          {/* Next Scheduled Alarm Summary */}
+          <View style={styles.summaryCard}>
+            <View style={styles.summaryTopRow}>
+              <View style={styles.summaryBadge}>
+                <CheckCircle2 size={13} color={nextAlarm ? HD.emerald : HD.inkSubtle} />
+                <Text style={[styles.summaryBadgeText, nextAlarm && { color: HD.emerald }]}>
+                  {nextAlarm ? `${scheduledAlarms.length} alarms active` : "No active alarms"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => void syncAndReload()}
+                disabled={syncing}
+                style={styles.syncBtn}
+              >
+                <RotateCw size={13} color={HD.tealPrimary} />
+                <Text style={styles.syncBtnText}>{syncing ? "Syncing..." : "Sync Now"}</Text>
+              </TouchableOpacity>
+            </View>
+
+            {nextAlarm ? (
+              <View style={styles.nextAlarmRow}>
+                <Text style={styles.nextAlarmTitle}>
+                  Next: {nextAlarm.prayerName}
+                </Text>
+                <Text style={styles.nextAlarmTime}>
+                  {formatAlarmTimestamp(nextAlarm.triggerTimestamp)}
+                  {nextAlarm.offsetMinutes > 0 ? ` (${nextAlarm.offsetMinutes}m early)` : " (Exact)"}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.nextAlarmEmpty}>
+                Enable Master Alarms and select a Primary Masjid to schedule exact prayer alerts.
+              </Text>
+            )}
+
+            {visibleUpcoming.length > 0 && (
+              <View style={styles.upcomingList}>
+                {visibleUpcoming.map((alarm) => (
+                  <View key={alarm.id} style={styles.upcomingRow}>
+                    <Text style={styles.upcomingPrayer}>{alarm.prayerName}</Text>
+                    <Text style={styles.upcomingMeta}>
+                      {formatAlarmTimestamp(alarm.triggerTimestamp)} • {alarm.sound.toUpperCase()}
+                    </Text>
+                  </View>
+                ))}
+                {scheduledAlarms.length > 3 && (
+                  <TouchableOpacity
+                    onPress={() => setShowAllScheduled((prev) => !prev)}
+                    style={styles.expandBtn}
+                  >
+                    <Text style={styles.expandBtnText}>
+                      {showAllScheduled
+                        ? "Show fewer"
+                        : `View all ${Math.min(scheduledAlarms.length, 15)} upcoming`}
+                    </Text>
+                    {showAllScheduled ? (
+                      <ChevronUp size={14} color={HD.tealPrimary} />
+                    ) : (
+                      <ChevronDown size={14} color={HD.tealPrimary} />
+                    )}
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </View>
+
+          {/* Permission Checks (Android) */}
+          {Platform.OS === "android" && (!perms.notificationsGranted || !perms.exactAlarmGranted) && (
+            <View style={styles.warningCard}>
+              <View style={styles.warningHeader}>
+                <AlertTriangle size={18} color={HD.amber} />
+                <Text style={styles.warningTitle}>Action Required for Exact Timing</Text>
+              </View>
+
+              {!perms.notificationsGranted && (
+                <View style={styles.permRow}>
+                  <Text style={styles.permText}>Notifications permission is disabled.</Text>
+                  <TouchableOpacity style={styles.permBtn} onPress={handleGrantNotifications}>
+                    <Text style={styles.permBtnText}>Allow</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {!perms.exactAlarmGranted && (
+                <View style={styles.permRow}>
+                  <Text style={styles.permText}>
+                    Exact Alarms permission is disabled (causes delayed ringing).
+                  </Text>
+                  <TouchableOpacity style={styles.permBtn} onPress={handleGrantExactAlarm}>
+                    <Text style={styles.permBtnText}>Enable</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
+
           {/* Master Controls Card */}
           <View style={styles.card}>
             <View style={styles.cardRow}>
               <View style={styles.cardRowLeft}>
                 <View style={styles.iconCircle}>
-                  <BellRing size={20} color={Colors.primary} />
+                  <BellRing size={18} color={HD.tealPrimary} />
                 </View>
                 <View style={{ marginLeft: 12, flex: 1 }}>
                   <Text style={styles.cardRowTitle}>Master Prayer Alarms</Text>
                   <Text style={styles.cardRowSubtitle}>
-                    Enable or disable all Namaz alarms
+                    Turns all 5 daily Namaz alarms on or off
                   </Text>
                 </View>
               </View>
               <Switch
                 value={settings.globalEnabled}
                 onValueChange={handleToggleGlobal}
-                trackColor={{ false: Colors.border, true: Colors.primary }}
+                trackColor={{ false: "#D1DDD9", true: HD.tealPrimary }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -269,129 +456,135 @@ export const PrayerAlarmSettingsModal: React.FC<Props> = ({
             <View style={styles.cardRow}>
               <View style={styles.cardRowLeft}>
                 <View style={styles.iconCircle}>
-                  <Smartphone size={20} color={Colors.primary} />
+                  <Smartphone size={18} color={HD.tealPrimary} />
                 </View>
                 <View style={{ marginLeft: 12, flex: 1 }}>
-                  <Text style={styles.cardRowTitle}>Alarm Vibration</Text>
-                  <Text style={styles.cardRowSubtitle}>Vibrate phone when alarm triggers</Text>
+                  <Text style={styles.cardRowTitle}>Vibration</Text>
+                  <Text style={styles.cardRowSubtitle}>Vibrate when Azaan or bell rings</Text>
                 </View>
               </View>
               <Switch
                 value={settings.vibrate}
                 onValueChange={handleToggleVibrate}
-                trackColor={{ false: Colors.border, true: Colors.primary }}
+                trackColor={{ false: "#D1DDD9", true: HD.tealPrimary }}
                 thumbColor="#FFFFFF"
               />
             </View>
 
-            <TouchableOpacity style={styles.testButton} onPress={handleTestAzaan} activeOpacity={0.85}>
-              <Play size={18} color="#FFFFFF" fill="#FFFFFF" />
-              <Text style={styles.testButtonText}>Test Azaan Audio Alarm</Text>
-            </TouchableOpacity>
+            <View style={styles.divider} />
+
+            {/* Alarm Duration Picker */}
+            <Text style={styles.subLabel}>Azaan Auto-Stop Duration</Text>
+            <View style={styles.durationRow}>
+              {DURATION_OPTIONS.map((opt) => {
+                const active = settings.alarmDurationSeconds === opt.value;
+                return (
+                  <TouchableOpacity
+                    key={opt.value}
+                    style={[styles.durationBtn, active && styles.durationBtnActive]}
+                    onPress={() => void handleSelectDuration(opt.value)}
+                  >
+                    <Text style={[styles.durationText, active && styles.durationTextActive]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.actionBtnRow}>
+              <TouchableOpacity
+                style={styles.testButton}
+                onPress={handleTestAzaan}
+                activeOpacity={0.85}
+              >
+                <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                <Text style={styles.testButtonText}>Test Alarm</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.clearButton}
+                onPress={() => void handleClearAllAlarms()}
+                activeOpacity={0.85}
+              >
+                <Trash2 size={16} color={HD.danger} />
+                <Text style={styles.clearButtonText}>Clear All</Text>
+              </TouchableOpacity>
+            </View>
 
             {Platform.OS === "android" && (
               <TouchableOpacity
-                style={[styles.testButton, { backgroundColor: Colors.surfaceAlt, borderWidth: 1, borderColor: Colors.borderLight, marginTop: 8 }]}
+                style={styles.batteryBtn}
                 onPress={handleOpenBatterySettings}
                 activeOpacity={0.85}
               >
-                <Smartphone size={18} color={Colors.text} />
-                <Text style={[styles.testButtonText, { color: Colors.text }]}>Disable Battery Optimization</Text>
+                <Smartphone size={15} color={HD.tealRich} />
+                <Text style={styles.batteryBtnText}>Allow Unrestricted Battery Usage</Text>
               </TouchableOpacity>
             )}
           </View>
 
-          {/* Quick Guide Card: How to stop alarm */}
-          <View style={styles.infoGuideCard}>
-            <View style={styles.infoGuideHeader}>
-              <Smartphone size={18} color={Colors.primary} style={{ marginRight: 8 }} />
-              <Text style={styles.infoGuideTitle}>How to Stop Ringing Alarms</Text>
-            </View>
-            <Text style={styles.infoGuideItem}>
-              • <Text style={styles.boldSpan}>Phone Off / Power Button</Text>: Press the side Power button on your phone to instantly turn screen off and stop Azaan immediately (perfect during Namaz).
-            </Text>
-            <Text style={[styles.infoGuideItem, { marginTop: 4 }]}>
-              • <Text style={styles.boldSpan}>Side Volume Buttons</Text>: Press Volume Up or Volume Down to silence the alarm.
-            </Text>
-            <Text style={[styles.infoGuideItem, { marginTop: 4 }]}>
-              • <Text style={styles.boldSpan}>On-Screen STOP Button</Text>: Tap "STOP ALARM" on the ringing modal or lock-screen notification banner.
-            </Text>
-          </View>
-
-          {/* Android Exact Alarm / Notification Permission Warning Banner */}
-          {Platform.OS === "android" && !hasExactAlarmPerm && (
-            <View style={styles.warningBanner}>
-              <View style={styles.warningIconWrap}>
-                <AlertTriangle size={22} color="#D97706" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.warningTitle}>Notification Permission Needed</Text>
-                <Text style={styles.warningText}>
-                  To ensure exact Azaan alarms ring on time when the app is closed, please grant notification permissions in system settings.
-                </Text>
-                
-                <View style={styles.warningActionRow}>
-                  <TouchableOpacity style={styles.warningBtn} onPress={handleRequestOrOpenSettings}>
-                    <Text style={styles.warningBtnText}>Grant / Open Settings</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.recheckBtn}
-                    onPress={() => loadSettingsAndPermissions()}
-                    disabled={checkingPerms}
-                  >
-                    <RotateCw size={14} color="#78350F" style={checkingPerms ? { opacity: 0.5 } : undefined} />
-                    <Text style={styles.recheckBtnText}>
-                      {checkingPerms ? "Checking..." : "Re-check"}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          )}
-
           {/* Per-Prayer Settings */}
-          <Text style={styles.sectionHeading}>INDIVIDUAL NAMAZ ALARMS</Text>
+          <Text style={styles.sectionHeading}>INDIVIDUAL PRAYER ALARMS</Text>
 
           {PRAYER_KEYS.map((prayerKey) => {
             const config = settings.prayers[prayerKey];
             const isEnabled = settings.globalEnabled && config.enabled;
 
             return (
-              <View key={prayerKey} style={[styles.prayerCard, !isEnabled && styles.prayerCardDisabled]}>
+              <View
+                key={prayerKey}
+                style={[styles.prayerCard, !isEnabled && styles.prayerCardDisabled]}
+              >
                 <View style={styles.prayerHeader}>
                   <View style={styles.prayerTitleWrap}>
-                    <View style={[styles.prayerIconCircle, isEnabled && styles.prayerIconCircleActive]}>
-                      {getPrayerIcon(prayerKey, isEnabled ? Colors.primary : Colors.textMuted)}
+                    <View
+                      style={[
+                        styles.prayerIconCircle,
+                        isEnabled && styles.prayerIconCircleActive,
+                      ]}
+                    >
+                      {getPrayerIcon(prayerKey, isEnabled ? HD.tealPrimary : HD.inkSubtle)}
                     </View>
-                    <Text style={[styles.prayerName, !isEnabled && styles.textDisabled]}>
-                      {PRAYER_DISPLAY_NAMES[prayerKey]}
-                    </Text>
+                    <View>
+                      <Text style={[styles.prayerName, !isEnabled && styles.textDisabled]}>
+                        {PRAYER_DISPLAY_NAMES[prayerKey]}
+                      </Text>
+                      <Text style={styles.prayerMeta}>
+                        {!isEnabled
+                          ? "Off"
+                          : `${config.offsetMinutes === 0 ? "At exact time" : `${config.offsetMinutes}m before`} • ${config.sound === "azaan" ? "Azaan" : config.sound === "default" ? "Bell" : "Silent"}`}
+                      </Text>
+                    </View>
                   </View>
                   <Switch
                     value={config.enabled}
                     disabled={!settings.globalEnabled}
-                    onValueChange={(val) => handleTogglePrayer(prayerKey, val)}
-                    trackColor={{ false: Colors.border, true: Colors.primary }}
+                    onValueChange={(val) => void handleTogglePrayer(prayerKey, val)}
+                    trackColor={{ false: "#D1DDD9", true: HD.tealPrimary }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
 
-                {config.enabled && settings.globalEnabled && (
+                {isEnabled && (
                   <View style={styles.prayerBody}>
                     <View style={styles.labelRow}>
-                      <Clock size={13} color={Colors.textSecondary} style={{ marginRight: 5 }} />
-                      <Text style={styles.label}>Reminder Timing Offset:</Text>
+                      <Clock size={13} color={HD.inkMuted} style={{ marginRight: 5 }} />
+                      <Text style={styles.label}>Trigger Timing</Text>
                     </View>
 
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillsScroll}>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={styles.pillsScroll}
+                    >
                       {OFFSET_OPTIONS.map((opt) => {
                         const isSelected = config.offsetMinutes === opt.value;
                         return (
                           <TouchableOpacity
                             key={opt.value}
                             style={[styles.pill, isSelected && styles.pillActive]}
-                            onPress={() => handleSelectOffset(prayerKey, opt.value)}
+                            onPress={() => void handleSelectOffset(prayerKey, opt.value)}
                           >
                             <Text style={[styles.pillText, isSelected && styles.pillTextActive]}>
                               {opt.label}
@@ -401,26 +594,58 @@ export const PrayerAlarmSettingsModal: React.FC<Props> = ({
                       })}
                     </ScrollView>
 
-                    <View style={[styles.labelRow, { marginTop: 14 }]}>
-                      <Volume2 size={13} color={Colors.textSecondary} style={{ marginRight: 5 }} />
-                      <Text style={styles.label}>Alarm Ringtone Sound:</Text>
+                    <View style={[styles.labelRow, { marginTop: 12 }]}>
+                      <Volume2 size={13} color={HD.inkMuted} style={{ marginRight: 5 }} />
+                      <Text style={styles.label}>Sound Mode</Text>
                     </View>
 
                     <View style={styles.soundRow}>
                       {[
-                        { label: "Full Azaan", value: "azaan", icon: <Volume2 size={14} color={config.sound === "azaan" ? "#FFFFFF" : Colors.primary} /> },
-                        { label: "System Bell", value: "default", icon: <Bell size={14} color={config.sound === "default" ? "#FFFFFF" : Colors.primary} /> },
-                        { label: "Silent", value: "silent", icon: <VolumeX size={14} color={config.sound === "silent" ? "#FFFFFF" : Colors.textMuted} /> },
+                        {
+                          label: "Azaan",
+                          value: "azaan" as const,
+                          icon: (
+                            <Volume2
+                              size={14}
+                              color={config.sound === "azaan" ? "#FFFFFF" : HD.tealPrimary}
+                            />
+                          ),
+                        },
+                        {
+                          label: "Bell",
+                          value: "default" as const,
+                          icon: (
+                            <Bell
+                              size={14}
+                              color={config.sound === "default" ? "#FFFFFF" : HD.tealPrimary}
+                            />
+                          ),
+                        },
+                        {
+                          label: "Silent",
+                          value: "silent" as const,
+                          icon: (
+                            <VolumeX
+                              size={14}
+                              color={config.sound === "silent" ? "#FFFFFF" : HD.inkMuted}
+                            />
+                          ),
+                        },
                       ].map((snd) => {
                         const isSelected = config.sound === snd.value;
                         return (
                           <TouchableOpacity
                             key={snd.value}
                             style={[styles.soundBtn, isSelected && styles.soundBtnActive]}
-                            onPress={() => handleSelectSound(prayerKey, snd.value as any)}
+                            onPress={() => void handleSelectSound(prayerKey, snd.value)}
                           >
                             {snd.icon}
-                            <Text style={[styles.soundBtnText, isSelected && styles.soundBtnTextActive]}>
+                            <Text
+                              style={[
+                                styles.soundBtnText,
+                                isSelected && styles.soundBtnTextActive,
+                              ]}
+                            >
                               {snd.label}
                             </Text>
                           </TouchableOpacity>
@@ -441,62 +666,211 @@ export const PrayerAlarmSettingsModal: React.FC<Props> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: HD.canvas,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === "ios" ? 20 : 16,
-    paddingBottom: 16,
+    paddingHorizontal: 18,
+    paddingTop: Platform.OS === "ios" ? 18 : 14,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-    backgroundColor: Colors.surface,
+    borderBottomColor: HD.cardBorder,
+    backgroundColor: HD.surface,
   },
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 11,
+    flex: 1,
+    paddingRight: 10,
   },
   headerIconWrap: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: Colors.overlay,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
     alignItems: "center",
     justifyContent: "center",
   },
   headerTitle: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 18,
-    color: Colors.text,
+    fontSize: 17,
+    color: HD.ink,
   },
   headerSubtitle: {
     fontFamily: "Poppins_400Regular",
-    fontSize: 12,
-    color: Colors.textSecondary,
+    fontSize: 11.5,
+    color: HD.inkSubtle,
   },
   closeButton: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: Colors.surfaceAlt,
+    backgroundColor: HD.canvas,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
     justifyContent: "center",
     alignItems: "center",
   },
   scroll: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 14,
+  },
+  summaryCard: {
+    backgroundColor: HD.surface,
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
+  },
+  summaryTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  summaryBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: HD.emeraldSoft,
+    borderWidth: 1,
+    borderColor: HD.emeraldBorder,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  summaryBadgeText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11,
+    color: HD.inkMuted,
+  },
+  syncBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  syncBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11,
+    color: HD.tealPrimary,
+  },
+  nextAlarmRow: {
+    marginBottom: 6,
+  },
+  nextAlarmTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 15,
+    color: HD.ink,
+  },
+  nextAlarmTime: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 12.5,
+    color: HD.tealPrimary,
+    marginTop: 1,
+  },
+  nextAlarmEmpty: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 12,
+    color: HD.inkMuted,
+    lineHeight: 18,
+  },
+  upcomingList: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#EEF3F1",
+    gap: 5,
+  },
+  upcomingRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  upcomingPrayer: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
+    color: HD.ink,
+  },
+  upcomingMeta: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
+    color: HD.inkSubtle,
+  },
+  expandBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingTop: 6,
+  },
+  expandBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11.5,
+    color: HD.tealPrimary,
+  },
+  warningCard: {
+    backgroundColor: HD.amberSoft,
+    borderColor: HD.amberBorder,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+    gap: 10,
+  },
+  warningHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  warningTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 13.5,
+    color: "#92400E",
+  },
+  permRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  permText: {
+    flex: 1,
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11.8,
+    color: "#78350F",
+    lineHeight: 16,
+  },
+  permBtn: {
+    backgroundColor: HD.amber,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  permBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11.5,
+    color: "#FFFFFF",
   },
   card: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
+    backgroundColor: HD.surface,
+    borderRadius: 18,
     padding: 16,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderColor: HD.cardBorder,
   },
   cardRow: {
     flexDirection: "row",
@@ -507,125 +881,136 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
+    paddingRight: 10,
   },
   iconCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.overlay,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
     alignItems: "center",
     justifyContent: "center",
   },
   cardRowTitle: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 15,
-    color: Colors.text,
+    fontSize: 14.5,
+    color: HD.ink,
   },
   cardRowSubtitle: {
     fontFamily: "Poppins_400Regular",
-    fontSize: 12,
-    color: Colors.textSecondary,
-    marginTop: 1,
+    fontSize: 11.5,
+    color: HD.inkSubtle,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.borderLight,
-    marginVertical: 14,
+    backgroundColor: "#EEF3F1",
+    marginVertical: 13,
+  },
+  subLabel: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
+    color: HD.inkMuted,
+    marginBottom: 8,
+  },
+  durationRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  durationBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: HD.canvas,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
+    alignItems: "center",
+  },
+  durationBtnActive: {
+    backgroundColor: HD.tealPrimary,
+    borderColor: HD.tealPrimary,
+  },
+  durationText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12.5,
+    color: HD.inkMuted,
+  },
+  durationTextActive: {
+    color: "#FFFFFF",
+  },
+  actionBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
   },
   testButton: {
-    marginTop: 16,
-    backgroundColor: Colors.primary,
-    paddingVertical: 12,
+    flex: 1.4,
+    backgroundColor: HD.tealPrimary,
+    paddingVertical: 11,
     borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: 7,
   },
   testButtonText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
+    fontSize: 13.5,
     color: "#FFFFFF",
   },
-  warningBanner: {
-    flexDirection: "row",
-    backgroundColor: "#FEF3C7",
-    borderColor: "#F59E0B",
+  clearButton: {
+    flex: 1,
+    backgroundColor: HD.dangerSoft,
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 18,
-    gap: 12,
-  },
-  warningIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "rgba(217, 119, 6, 0.15)",
+    borderColor: HD.dangerBorder,
+    paddingVertical: 11,
+    borderRadius: 12,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 6,
   },
-  warningTitle: {
-    fontFamily: "Poppins_700Bold",
-    fontSize: 14,
-    color: "#92400E",
+  clearButtonText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13,
+    color: HD.danger,
   },
-  warningText: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 12,
-    color: "#78350F",
-    marginTop: 3,
-    lineHeight: 18,
-  },
-  warningActionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+  batteryBtn: {
     marginTop: 10,
-  },
-  warningBtn: {
-    backgroundColor: "#D97706",
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  warningBtnText: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 12,
-    color: "#FFFFFF",
-  },
-  recheckBtn: {
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: HD.tealSoft,
+    borderWidth: 1,
+    borderColor: HD.tealBorder,
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(217, 119, 6, 0.15)",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
+    justifyContent: "center",
+    gap: 7,
   },
-  recheckBtnText: {
+  batteryBtnText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 12,
-    color: "#78350F",
+    fontSize: 12.5,
+    color: HD.tealRich,
   },
   sectionHeading: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 12,
-    color: Colors.primary,
-    letterSpacing: 0.8,
-    marginBottom: 12,
+    fontSize: 11.5,
+    color: HD.tealPrimary,
+    letterSpacing: 0.7,
+    marginBottom: 10,
     marginLeft: 4,
   },
   prayerCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 16,
+    backgroundColor: HD.surface,
+    borderRadius: 18,
+    padding: 15,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderColor: HD.cardBorder,
   },
   prayerCardDisabled: {
-    opacity: 0.6,
+    opacity: 0.65,
   },
   prayerHeader: {
     flexDirection: "row",
@@ -635,32 +1020,42 @@ const styles = StyleSheet.create({
   prayerTitleWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 11,
+    flex: 1,
+    paddingRight: 8,
   },
   prayerIconCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.surfaceAlt,
+    backgroundColor: HD.canvas,
+    borderWidth: 1,
+    borderColor: HD.cardBorder,
     alignItems: "center",
     justifyContent: "center",
   },
   prayerIconCircleActive: {
-    backgroundColor: Colors.overlay,
+    backgroundColor: HD.tealSoft,
+    borderColor: HD.tealBorder,
   },
   prayerName: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 16,
-    color: Colors.text,
+    fontSize: 15,
+    color: HD.ink,
+  },
+  prayerMeta: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
+    color: HD.inkSubtle,
   },
   textDisabled: {
-    color: Colors.textMuted,
+    color: HD.inkSubtle,
   },
   prayerBody: {
-    marginTop: 14,
+    marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
+    borderTopColor: "#EEF3F1",
   },
   labelRow: {
     flexDirection: "row",
@@ -670,29 +1065,28 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: Colors.textSecondary,
+    color: HD.inkMuted,
   },
   pillsScroll: {
     flexDirection: "row",
-    marginBottom: 4,
   },
   pill: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: Colors.surfaceAlt,
+    backgroundColor: HD.canvas,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderColor: HD.cardBorder,
   },
   pillActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: HD.tealPrimary,
+    borderColor: HD.tealPrimary,
   },
   pillText: {
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
-    color: Colors.text,
+    color: HD.inkMuted,
   },
   pillTextActive: {
     fontFamily: "Poppins_600SemiBold",
@@ -705,55 +1099,25 @@ const styles = StyleSheet.create({
   soundBtn: {
     flex: 1,
     paddingVertical: 9,
-    paddingHorizontal: 6,
     borderRadius: 10,
-    backgroundColor: Colors.surfaceAlt,
+    backgroundColor: HD.canvas,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderColor: HD.cardBorder,
   },
   soundBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
+    backgroundColor: HD.tealPrimary,
+    borderColor: HD.tealPrimary,
   },
   soundBtnText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 11,
-    color: Colors.text,
+    fontSize: 12,
+    color: HD.inkMuted,
   },
   soundBtnTextActive: {
-    fontFamily: "Poppins_600SemiBold",
     color: "#FFFFFF",
-  },
-  infoGuideCard: {
-    backgroundColor: "rgba(13, 115, 119, 0.08)",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "rgba(13, 115, 119, 0.2)",
-  },
-  infoGuideHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  infoGuideTitle: {
-    fontFamily: "Poppins_600SemiBold",
-    fontSize: 14,
-    color: Colors.text,
-  },
-  infoGuideItem: {
-    fontFamily: "Poppins_400Regular",
-    fontSize: 12,
-    color: Colors.textSecondary,
-    lineHeight: 18,
-  },
-  boldSpan: {
-    fontFamily: "Poppins_600SemiBold",
-    color: Colors.text,
   },
 });
