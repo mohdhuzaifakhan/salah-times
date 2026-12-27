@@ -1,0 +1,5 @@
+# Release Signing Config
+MYAPP_UPLOAD_STORE_FILE=salahtimes.keystore
+MYAPP_UPLOAD_KEY_ALIAS=salahtimes-alias
+MYAPP_UPLOAD_STORE_PASSWORD=Mohdhuzaifa@123
+MYAPP_UPLOAD_KEY_PASSWORD=Mohdhuzaifa@123
