@@ -7,10 +7,9 @@ import {
   ScrollView,
   RefreshControl,
   Platform,
-  TextInput,
-  ActivityIndicator,
   Modal,
   Pressable,
+  Image,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -29,38 +28,74 @@ import moment from "moment-hijri";
 
 import Colors from "@/constants/colors";
 import { usePrimaryMasjid } from "@/lib/primary-masjid-context";
-import { useLocation } from "@/lib/location-context";
+import { useLanguage } from "@/lib/language-context";
 import { usePrayerCountdown } from "@/lib/prayer-timer";
 import { hasCompletedOnboarding } from "@/lib/onboarding";
 import { getCompletedAmal, DEFAULT_AMAL_LIST } from "@/lib/amal";
 import { AmalTrackerModal } from "@/components/modals/AmalTrackerModal";
 import { PrayerAlarmSettingsModal } from "@/components/PrayerAlarmSettingsModal";
-import { getAllMasjids } from "@/lib/store";
-import { fuzzyMatch } from "@/lib/fuzzy-search";
-import { VoiceSearchButton } from "@/components/voice-search-button";
-import { MasjidCard } from "@/components/MasjidCard";
-import { Masjid } from "@/lib/types";
 
-// Brand-harmonious HD shades rooted in the existing teal & gold palette
+// Brand-harmonious HD shades rooted in the warm cream & deep forest green palette
 const HD = {
-  tealDeep: "#053B3D",
-  tealRich: "#095456",
-  tealPrimary: "#0D7377",
-  tealBright: "#14A3A8",
-  tealGlow: "#1CB8BD",
-  tealSoft: "#E6F4F4",
-  tealBorder: "#C5E3E3",
-  goldDeep: "#B88924",
-  gold: "#D4A843",
-  goldBright: "#EED082",
-  goldSoft: "#FDF6E3",
-  goldBorder: "#F0DFB0",
-  ink: "#102420",
-  inkMuted: "#4A605B",
-  inkSubtle: "#7A908A",
+  tealDeep: "#093A2B",
+  tealRich: "#0B4635",
+  tealPrimary: "#0F523E",
+  tealBright: "#186B52",
+  tealGlow: "#238466",
+  tealSoft: "#E8F1EC",
+  tealBorder: "#CEE0D6",
+  goldDeep: "#8C7232",
+  gold: "#C49B45",
+  goldBright: "#DFC078",
+  goldSoft: "#F5EFE0",
+  goldBorder: "#E5D8B8",
+  ink: "#1A221E",
+  inkMuted: "#5F6660",
+  inkSubtle: "#8C8F85",
   surface: "#FFFFFF",
-  canvas: "#F7FAF8",
-  cardBorder: "rgba(9, 84, 86, 0.12)",
+  canvas: "#F6F2E9",
+  cardBorder: "rgba(15, 82, 62, 0.10)",
+};
+
+function format12Hour(timeStr?: string): string {
+  if (!timeStr || !timeStr.includes(":")) return "--:--";
+  const [hStr, mStr] = timeStr.trim().split(":");
+  const hour24 = parseInt(hStr, 10);
+  const mins = (mStr || "00").slice(0, 2);
+  if (isNaN(hour24)) return timeStr;
+  const ampm = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 || 12;
+  return `${hour12}:${mins} ${ampm}`;
+}
+
+function format12HourShort(timeStr?: string): string {
+  if (!timeStr || !timeStr.includes(":")) return "--:--";
+  const [hStr, mStr] = timeStr.trim().split(":");
+  const hour24 = parseInt(hStr, 10);
+  const mins = (mStr || "00").slice(0, 2);
+  if (isNaN(hour24)) return timeStr;
+  const hour12 = hour24 % 12 || 12;
+  return `${hour12}:${mins}`;
+}
+
+const HERO_MASJID_IMAGE = require("@/assets/images/essentials/hero_masjid.jpg");
+
+const ESSENTIAL_IMAGES: Record<string, any> = {
+  quran: require("@/assets/images/essentials/quran.jpg"),
+  hadith: require("@/assets/images/essentials/quran.jpg"),
+  duas: require("@/assets/images/essentials/duas.jpg"),
+  qibla: require("@/assets/images/essentials/qibla.jpg"),
+  nearby: require("@/assets/images/essentials/nearby.jpg"),
+  tasbih: require("@/assets/images/essentials/tasbih.jpg"),
+  calendar: require("@/assets/images/essentials/calendar.jpg"),
+  fasting: require("@/assets/images/essentials/fasting.jpg"),
+  zakat: require("@/assets/images/essentials/more.jpg"),
+  names: require("@/assets/images/essentials/more.jpg"),
+  amal: require("@/assets/images/essentials/tasbih.jpg"),
+  prayer: require("@/assets/images/essentials/nearby.jpg"),
+  news: require("@/assets/images/essentials/calendar.jpg"),
+  admin: require("@/assets/images/essentials/qibla.jpg"),
+  more: require("@/assets/images/essentials/more.jpg"),
 };
 
 const RING_SIZE = 104;
@@ -70,19 +105,13 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 export default function HomeDashboardScreen() {
   const insets = useSafeAreaInsets();
   const { primaryMasjid, openSelectModal } = usePrimaryMasjid();
-  const { selectedCity, selectedState, openLocationModal } = useLocation();
+  const { t } = useLanguage();
 
   const [refreshing, setRefreshing] = useState(false);
   const [amalModalVisible, setAmalModalVisible] = useState(false);
   const [alarmModalVisible, setAlarmModalVisible] = useState(false);
   const [essentialsModalVisible, setEssentialsModalVisible] = useState(false);
   const [completedAmalCount, setCompletedAmalCount] = useState(0);
-
-  // Masjids list state
-  const [masjids, setMasjids] = useState<Masjid[]>([]);
-  const [search, setSearch] = useState("");
-  const [selectedSubDivision, setSelectedSubDivision] = useState<string | null>(null);
-  const [loadingMasjids, setLoadingMasjids] = useState(false);
 
   // First time launch check
   useEffect(() => {
@@ -94,23 +123,6 @@ export default function HomeDashboardScreen() {
     }
     void checkOnboarding();
   }, []);
-
-  // Load Masjids from database
-  const loadMasjids = useCallback(async () => {
-    setLoadingMasjids(true);
-    try {
-      const data = await getAllMasjids();
-      setMasjids(data);
-    } catch (e) {
-      console.error("Failed to load masjids:", e);
-    } finally {
-      setLoadingMasjids(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadMasjids();
-  }, [loadMasjids]);
 
   // Load Amal Progress
   const refreshAmal = useCallback(async () => {
@@ -124,47 +136,9 @@ export default function HomeDashboardScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([refreshAmal(), loadMasjids()]);
+    await refreshAmal();
     setRefreshing(false);
   };
-
-  // Sub-divisions dynamically extracted from masjids
-  const subDivisions = useMemo(() => {
-    const subs = new Set<string>();
-    masjids.forEach((m) => {
-      if (m.subDivision) {
-        if (!selectedCity || (m.city && m.city.toLowerCase().includes(selectedCity.toLowerCase()))) {
-          subs.add(m.subDivision);
-        }
-      }
-    });
-    return Array.from(subs);
-  }, [masjids, selectedCity]);
-
-  // Filtered masjids list
-  const filteredMasjids = useMemo(() => {
-    return masjids.filter((m) => {
-      if (
-        selectedCity &&
-        m.city &&
-        !m.city.toLowerCase().includes(selectedCity.toLowerCase()) &&
-        !selectedCity.toLowerCase().includes(m.city.toLowerCase())
-      ) {
-        return false;
-      }
-      if (selectedSubDivision && m.subDivision !== selectedSubDivision) {
-        return false;
-      }
-      if (search.trim()) {
-        return (
-          fuzzyMatch(search, m.name) ||
-          (m.address && fuzzyMatch(search, m.address)) ||
-          (m.subDivision && fuzzyMatch(search, m.subDivision))
-        );
-      }
-      return true;
-    });
-  }, [masjids, selectedCity, selectedSubDivision, search]);
 
   // Timetable from Primary Masjid
   const now = moment();
@@ -190,23 +164,19 @@ export default function HomeDashboardScreen() {
   const gregorianStr = now.format("ddd, D MMM YYYY");
   const hijriStr = `${now.format("iMMMM")} ${now.iDate()}, ${now.iYear()} AH`;
 
-  const locationTitle = selectedCity
-    ? selectedCity.includes(",")
-      ? selectedCity
-      : `${selectedCity}, ${selectedState || "UP"}`
-    : "Tanda, Rampur";
-
-  // 5 Daily Namaaz Slots ONLY
+  // 5 Daily Namaaz Slots ONLY (12-hour format)
   const fivePrayerSlots = [
-    { key: "fajr", label: "Fajr", time: timetable.fajr || "05:03" },
+    { key: "fajr", label: "Fajr", time: format12HourShort(timetable.fajr || "05:03") },
     {
       key: isFriday ? "jummah" : "dhuhr",
       label: isFriday ? "Jummah" : "Dhuhr",
-      time: isFriday ? timetable.jummah || timetable.dhuhr || "12:30" : timetable.dhuhr || "11:58",
+      time: format12HourShort(
+        isFriday ? timetable.jummah || timetable.dhuhr || "12:30" : timetable.dhuhr || "11:58"
+      ),
     },
-    { key: "asr", label: "Asr", time: timetable.asr || "15:55" },
-    { key: "maghrib", label: "Maghrib", time: timetable.maghrib || "17:35" },
-    { key: "isha", label: "Isha", time: timetable.isha || "18:52" },
+    { key: "asr", label: "Asr", time: format12HourShort(timetable.asr || "15:55") },
+    { key: "maghrib", label: "Maghrib", time: format12HourShort(timetable.maghrib || "17:35") },
+    { key: "isha", label: "Isha", time: format12HourShort(timetable.isha || "18:52") },
   ];
 
   const currentNextKey = countdown.nextPrayerKey || (isFriday ? "jummah" : "dhuhr");
@@ -262,8 +232,8 @@ export default function HomeDashboardScreen() {
       title: "Qibla",
       subtitle: "Compass",
       icon: "compass",
-      iconColor: "#0D7377",
-      bg: "#E6F4F4",
+      iconColor: "#0F523E",
+      bg: "#E8F1EC",
       border: "#99D5D7",
       onPress: () => router.push("/qibla"),
     },
@@ -342,7 +312,7 @@ export default function HomeDashboardScreen() {
       title: "Prayer",
       subtitle: "Full schedule",
       icon: "time",
-      iconColor: "#095456",
+      iconColor: "#093A2B",
       bg: "#E6F2F2",
       border: "#9AC8C9",
       onPress: () => router.push("/prayer-times"),
@@ -383,7 +353,7 @@ export default function HomeDashboardScreen() {
       title: "More",
       subtitle: "View all",
       icon: "grid",
-      iconColor: "#0D7377",
+      iconColor: "#0F523E",
       bg: "#F1F5F9",
       border: "#CBD5E1",
       onPress: () => setEssentialsModalVisible(true),
@@ -400,23 +370,9 @@ export default function HomeDashboardScreen() {
       {/* Top Header */}
       <View style={styles.topHeader}>
         <View style={styles.headerLeftWrap}>
-          <TouchableOpacity
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              openLocationModal();
-            }}
-            activeOpacity={0.75}
-            style={styles.locationPill}
-          >
-            <View style={styles.locationPinBadge}>
-              <Ionicons name="location" size={13} color="#FFFFFF" />
-            </View>
-            <Text style={styles.locationTitle} numberOfLines={1}>
-              {locationTitle}
-            </Text>
-            <Ionicons name="chevron-down" size={14} color={HD.tealPrimary} style={{ marginLeft: 3 }} />
-          </TouchableOpacity>
-
+          <Text style={styles.greetingText} numberOfLines={1}>
+            {t("assalamu_alaikum")}
+          </Text>
           <View style={styles.dateRow}>
             <Text style={styles.hijriDateText} numberOfLines={1}>
               {hijriStr}
@@ -466,28 +422,20 @@ export default function HomeDashboardScreen() {
           />
         }
       >
-        {/* Unified HD Next Prayer + 5-Prayer Timetable Card */}
-        <LinearGradient
-          colors={[HD.tealBright, HD.tealPrimary, HD.tealDeep]}
-          locations={[0, 0.5, 1]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroPrayerCard}
-        >
-          {/* Subtle decorative Islamic geometric arcs in background */}
-          <View style={styles.heroDecorWrap} pointerEvents="none">
-            <Svg width={220} height={220} viewBox="0 0 220 220">
-              <Circle cx="170" cy="40" r="110" stroke="#FFFFFF" strokeOpacity="0.06" strokeWidth="1.5" fill="none" />
-              <Circle cx="170" cy="40" r="78" stroke={HD.goldBright} strokeOpacity="0.11" strokeWidth="1.2" fill="none" />
-              <Circle cx="30" cy="190" r="85" stroke="#FFFFFF" strokeOpacity="0.05" strokeWidth="1.5" fill="none" />
-              <Path
-                d="M150 0 L220 70 M180 0 L220 40"
-                stroke={HD.goldBright}
-                strokeOpacity="0.08"
-                strokeWidth="1.2"
-              />
-            </Svg>
-          </View>
+        {/* Unified HD Next Prayer + 5-Prayer Timetable Card with Wide HD Masjid Banner */}
+        <View style={styles.heroPrayerCard}>
+          <Image
+            source={HERO_MASJID_IMAGE}
+            style={styles.heroBgImage}
+            resizeMode="cover"
+          />
+          <LinearGradient
+            colors={["rgba(5, 22, 18, 0.42)", "rgba(5, 22, 18, 0.08)", "rgba(5, 22, 18, 0.05)"]}
+            locations={[0, 0.45, 1]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.heroBgImage}
+          />
 
           {/* Top subtle gold shimmer accent line */}
           <LinearGradient
@@ -525,7 +473,7 @@ export default function HomeDashboardScreen() {
                 </Text>
 
                 <Text style={styles.heroPrayerTime}>
-                  {countdown.nextPrayerTimeFormatted || timetable.dhuhr || "11:58"}
+                  {countdown.nextPrayerTimeFormatted || format12Hour(timetable.dhuhr || "11:58")}
                 </Text>
 
                 <View style={styles.heroFooterRow}>
@@ -623,7 +571,7 @@ export default function HomeDashboardScreen() {
               );
             })}
           </View>
-        </LinearGradient>
+        </View>
 
         {/* Section Label: Quick Access */}
         <View style={styles.sectionMiniHeader}>
@@ -631,29 +579,34 @@ export default function HomeDashboardScreen() {
           <View style={styles.sectionMiniRule} />
         </View>
 
-        {/* 8-Tool HD Quick Action Grid (Icon badge + label outside, no outer card) */}
+        {/* 8-Tool HD Image Grid (Name overlaid on each HD image) */}
         <View style={styles.toolsGrid}>
           {islamicTools.map((tool) => (
             <TouchableOpacity
               key={tool.id}
               style={styles.toolTile}
-              activeOpacity={0.72}
+              activeOpacity={0.82}
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 tool.onPress();
               }}
             >
-              <View
-                style={[
-                  styles.toolIconWrap,
-                  { backgroundColor: tool.bg, borderColor: tool.border },
-                ]}
-              >
-                <Ionicons name={tool.icon as any} size={24} color={tool.iconColor} />
+              <View style={styles.toolImageCard}>
+                <Image
+                  source={ESSENTIAL_IMAGES[tool.id]}
+                  style={styles.toolImage}
+                  resizeMode="cover"
+                />
+                <LinearGradient
+                  colors={["rgba(9, 58, 43, 0)", "rgba(9, 58, 43, 0.35)", "rgba(9, 58, 43, 0.88)"]}
+                  locations={[0.32, 0.62, 1]}
+                  style={styles.toolImageScrim}
+                >
+                  <Text style={styles.toolTileTitle} numberOfLines={1}>
+                    {tool.title}
+                  </Text>
+                </LinearGradient>
               </View>
-              <Text style={styles.toolTileTitle} numberOfLines={1}>
-                {tool.title}
-              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -783,127 +736,6 @@ export default function HomeDashboardScreen() {
           </View>
         </View>
 
-        {/* Masjids Section Header */}
-        <View style={styles.masjidsSectionHeader}>
-          <View style={{ flex: 1, paddingRight: 10 }}>
-            <View style={styles.masjidsTitleRow}>
-              <Text style={styles.masjidsSectionTitle} numberOfLines={1}>
-                Masjids in {selectedCity || "Your City"}
-              </Text>
-              <View style={styles.countPill}>
-                <Text style={styles.countPillText}>{filteredMasjids.length}</Text>
-              </View>
-            </View>
-            <Text style={styles.masjidsSectionSub}>
-              Verified local prayer timetables near you
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={styles.viewAllBtn}
-            activeOpacity={0.78}
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push("/nearby-masjids");
-            }}
-          >
-            <Ionicons name="map" size={13} color="#FFFFFF" />
-            <Text style={styles.viewAllText}>View Map</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Search Input Row with Voice Search */}
-        <View style={styles.searchRow}>
-          <View style={styles.searchInputWrap}>
-            <Ionicons name="search" size={18} color={HD.tealPrimary} style={{ marginRight: 8 }} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search masjids, areas..."
-              placeholderTextColor={HD.inkSubtle}
-              value={search}
-              onChangeText={setSearch}
-            />
-            {search.length > 0 && (
-              <TouchableOpacity onPress={() => setSearch("")} style={{ padding: 4 }}>
-                <Ionicons name="close-circle" size={17} color={HD.inkSubtle} />
-              </TouchableOpacity>
-            )}
-          </View>
-          <VoiceSearchButton onSearch={setSearch} />
-        </View>
-
-        {/* Sub-division / Mohalla Filters */}
-        {subDivisions.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.subDivScroll}
-          >
-            <TouchableOpacity
-              style={[styles.subDivChip, !selectedSubDivision && styles.subDivChipActive]}
-              activeOpacity={0.78}
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setSelectedSubDivision(null);
-              }}
-            >
-              <Text
-                style={[styles.subDivChipText, !selectedSubDivision && styles.subDivChipTextActive]}
-              >
-                All Areas
-              </Text>
-            </TouchableOpacity>
-            {subDivisions.map((sub) => {
-              const isSelected = selectedSubDivision === sub;
-              return (
-                <TouchableOpacity
-                  key={sub}
-                  style={[styles.subDivChip, isSelected && styles.subDivChipActive]}
-                  activeOpacity={0.78}
-                  onPress={() => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setSelectedSubDivision(isSelected ? null : sub);
-                  }}
-                >
-                  <Text style={[styles.subDivChipText, isSelected && styles.subDivChipTextActive]}>
-                    {sub}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
-
-        {/* Dynamic Masjid List */}
-        {loadingMasjids ? (
-          <View style={styles.masjidsLoadingWrap}>
-            <ActivityIndicator size="small" color={HD.tealPrimary} />
-            <Text style={styles.loadingText}>Loading masjids...</Text>
-          </View>
-        ) : filteredMasjids.length === 0 ? (
-          <View style={styles.emptyMasjidsWrap}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="search-outline" size={26} color={HD.tealPrimary} />
-            </View>
-            <Text style={styles.emptyMasjidsTitle}>No Masjids Found</Text>
-            <Text style={styles.emptyMasjidsSub}>
-              {search.trim()
-                ? `No results matching "${search}"`
-                : "No masjids recorded in this location yet"}
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.masjidsListWrap}>
-            {filteredMasjids.map((m) => (
-              <MasjidCard
-                key={m.id}
-                masjid={m}
-                onPress={() => router.push(`/masjid/${m.id}`)}
-                isPrimary={m.id === primaryMasjid?.id}
-              />
-            ))}
-          </View>
-        )}
-
         <View style={{ height: Platform.OS === "ios" ? Math.max(insets.bottom, 16) + 84 : 28 }} />
       </ScrollView>
 
@@ -965,7 +797,7 @@ export default function HomeDashboardScreen() {
                 <TouchableOpacity
                   key={item.id}
                   style={styles.sheetToolTile}
-                  activeOpacity={0.72}
+                  activeOpacity={0.82}
                   onPress={() => {
                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setEssentialsModalVisible(false);
@@ -974,20 +806,22 @@ export default function HomeDashboardScreen() {
                     }, 120);
                   }}
                 >
-                  <View
-                    style={[
-                      styles.sheetToolIconWrap,
-                      { backgroundColor: item.bg, borderColor: item.border },
-                    ]}
-                  >
-                    <Ionicons name={item.icon as any} size={24} color={item.iconColor} />
+                  <View style={styles.toolImageCard}>
+                    <Image
+                      source={ESSENTIAL_IMAGES[item.id] || ESSENTIAL_IMAGES.more}
+                      style={styles.toolImage}
+                      resizeMode="cover"
+                    />
+                    <LinearGradient
+                      colors={["rgba(9, 58, 43, 0)", "rgba(9, 58, 43, 0.35)", "rgba(9, 58, 43, 0.88)"]}
+                      locations={[0.32, 0.62, 1]}
+                      style={styles.toolImageScrim}
+                    >
+                      <Text style={styles.toolTileTitle} numberOfLines={1}>
+                        {item.title}
+                      </Text>
+                    </LinearGradient>
                   </View>
-                  <Text style={styles.sheetToolTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.sheetToolSub} numberOfLines={1}>
-                    {item.subtitle}
-                  </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -1016,6 +850,13 @@ const styles = StyleSheet.create({
   headerLeftWrap: {
     flex: 1,
     paddingRight: 10,
+  },
+  greetingText: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 19,
+    lineHeight: 23,
+    color: HD.ink,
+    marginBottom: 0,
   },
   locationPill: {
     flexDirection: "row",
@@ -1048,8 +889,8 @@ const styles = StyleSheet.create({
   dateRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 7,
-    paddingLeft: 4,
+    marginTop: 1,
+    paddingLeft: 0,
     flexWrap: "nowrap",
   },
   hijriDateText: {
@@ -1112,8 +953,16 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     overflow: "hidden",
     position: "relative",
-    borderWidth: 1,
-    borderColor: "rgba(9, 84, 86, 0.16)",
+    backgroundColor: HD.tealDeep,
+  },
+  heroBgImage: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: "100%",
+    height: "100%",
   },
   heroTopSection: {
     paddingHorizontal: 20,
@@ -1222,9 +1071,9 @@ const styles = StyleSheet.create({
   // Integrated 5-Prayer Timetable Strip (inside Hero Card)
   integratedTimetableBar: {
     flexDirection: "row",
-    backgroundColor: "rgba(5, 59, 61, 0.36)",
+    backgroundColor: "rgba(6, 24, 20, 0.58)",
     borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.14)",
+    borderTopColor: "rgba(255, 255, 255, 0.16)",
     paddingVertical: 9,
     paddingHorizontal: 8,
     justifyContent: "space-between",
@@ -1241,9 +1090,9 @@ const styles = StyleSheet.create({
   },
   prayerSlotBoxActive: {
     flex: 1.08,
-    backgroundColor: "rgba(238, 208, 130, 0.22)",
+    backgroundColor: "rgba(223, 192, 120, 0.22)",
     borderWidth: 1,
-    borderColor: "rgba(238, 208, 130, 0.55)",
+    borderColor: "rgba(223, 192, 120, 0.55)",
     marginHorizontal: 2,
   },
   slotLabel: {
@@ -1297,18 +1146,35 @@ const styles = StyleSheet.create({
     backgroundColor: HD.cardBorder,
   },
 
-  // 8-Tool Quick Action Grid (No outer card — icon badge + label underneath)
+  // 8-Tool HD Image Grid (Name overlaid on image)
   toolsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
     marginBottom: 18,
-    rowGap: 16,
+    rowGap: 10,
   },
   toolTile: {
-    width: "25%",
+    width: "23.2%",
+  },
+  toolImageCard: {
+    width: "100%",
+    aspectRatio: 1,
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: HD.tealDeep,
+  },
+  toolImage: {
+    ...StyleSheet.absoluteFillObject,
+    width: "100%",
+    height: "100%",
+  },
+  toolImageScrim: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "flex-end",
     alignItems: "center",
-    justifyContent: "center",
+    paddingBottom: 7,
+    paddingHorizontal: 3,
   },
   toolIconWrap: {
     width: 56,
@@ -1321,8 +1187,8 @@ const styles = StyleSheet.create({
   },
   toolTileTitle: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 11.5,
-    color: HD.ink,
+    fontSize: 10.5,
+    color: "#FFFFFF",
     textAlign: "center",
   },
 
@@ -1716,14 +1582,13 @@ const styles = StyleSheet.create({
   sheetGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    rowGap: 18,
-    paddingBottom: 10,
+    justifyContent: "flex-start",
+    columnGap: "2.4%",
+    rowGap: 12,
+    paddingBottom: 14,
   },
   sheetToolTile: {
-    width: "25%",
-    alignItems: "center",
-    justifyContent: "flex-start",
-    paddingHorizontal: 2,
+    width: "23.2%",
   },
   sheetToolIconWrap: {
     width: 56,

@@ -15,21 +15,21 @@ import { LinearGradient } from "expo-linear-gradient";
 import { stopPrayerAlarm, subscribeAlarmState } from "@/lib/notifications";
 
 const HD = {
-  tealDeep: "#053B3D",
-  tealRich: "#095456",
-  tealPrimary: "#0D7377",
-  tealBright: "#14A3A8",
-  tealSoft: "#E6F4F4",
-  tealBorder: "#B8DCDE",
-  goldBright: "#EED082",
-  gold: "#D4A843",
-  ink: "#102420",
-  inkMuted: "#4A605B",
+  tealDeep: "#093A2B",
+  tealRich: "#0B4635",
+  tealPrimary: "#0F523E",
+  tealBright: "#186B52",
+  tealSoft: "#E8F1EC",
+  tealBorder: "#CEE0D6",
+  goldBright: "#DFC078",
+  gold: "#C49B45",
+  ink: "#1A221E",
+  inkMuted: "#5F6660",
   surface: "#FFFFFF",
-  canvas: "#F7FAF8",
-  danger: "#DC2626",
-  dangerDark: "#B91C1C",
-  cardBorder: "rgba(9, 84, 86, 0.12)",
+  canvas: "#F6F2E9",
+  danger: "#B9382C",
+  dangerDark: "#942A20",
+  cardBorder: "rgba(15, 82, 62, 0.10)",
 };
 
 export const PrayerAlarmModal: React.FC = () => {

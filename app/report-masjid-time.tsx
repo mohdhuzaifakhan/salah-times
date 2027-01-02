@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
+import { useLanguage } from "@/lib/language-context";
 import { createMasjidMessage, createAdminNotification } from "@/lib/store";
 import { PRAYER_NAMES, PRAYER_ORDER, RAMADAN_TIMES_ORDER, OTHER_TIMES_ORDER, Timetable } from "@/lib/types";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
@@ -30,6 +31,7 @@ const ALL_REPORT_KEYS: (keyof Timetable)[] = [
 ];
 
 export default function ReportMasjidTimeScreen() {
+  const { t } = useLanguage();
   const { masjidId: paramMasjidId, masjidName: paramMasjidName } = useLocalSearchParams<{ masjidId: string; masjidName: string }>();
   const { primaryMasjid } = usePrimaryMasjid();
   const insets = useSafeAreaInsets();
@@ -174,13 +176,12 @@ export default function ReportMasjidTimeScreen() {
           <Pressable onPress={() => router.back()} style={styles.closeBtn}>
             <Ionicons name="close" size={24} color={Colors.text} />
           </Pressable>
-          <Text style={styles.topBarTitle}>Report Incorrect Times</Text>
+          <Text style={styles.topBarTitle}>{t("report_incorrect_time")}</Text>
           <View style={{ width: 40 }} />
         </View>
 
         <Text style={styles.subtitle}>{masjidName}</Text>
-        <Text style={styles.hindiSubtitle}>galat samay ke bare mein btaye</Text>
-        <Text style={styles.hindiSubtitle}>गलत समय के बारे में बताएं</Text>
+        <Text style={styles.hindiSubtitle}>{t("report_incorrect_time_desc")}</Text>
 
         {/* Form Fields */}
         <View style={styles.formGroup}>

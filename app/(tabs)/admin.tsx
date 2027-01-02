@@ -19,7 +19,7 @@ import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/lib/auth-context";
-import { getAllMasjids, getMasjidById, getAdminNotifications, getGlobalEvents, getAppMessages, addState, addDistrictToState, addSubDivisionToDistrict, deleteSubDivisionFromDistrict, deleteDistrictFromState } from "@/lib/store";
+import { getAllMasjids, getMasjidById, getAdminNotifications, getGlobalEvents, getAppMessages, addState, addDistrictToState, addSubDivisionToDistrict, deleteSubDivisionFromDistrict, deleteDistrictFromState, updateMasjidDetails } from "@/lib/store";
 import { Masjid } from "@/lib/types";
 import { PrayerTimesCard } from "@/components/PrayerTimeCard";
 import { useLocation } from "@/lib/location-context";
@@ -39,6 +39,68 @@ export default function AdminScreen() {
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [selectedQRMasjid, setSelectedQRMasjid] = useState<Masjid | null>(null);
   const [showMasjidRequestsModal, setShowMasjidRequestsModal] = useState(false);
+  const [showTimingsVisibilityModal, setShowTimingsVisibilityModal] = useState(false);
+  const [updatingVisibility, setUpdatingVisibility] = useState<string | null>(null);
+
+  const handleToggleMasjidVisibility = async (
+    targetMasjid: Masjid,
+    field: "showSunnahTimes" | "showRamadanTimes",
+    value: boolean
+  ) => {
+    void Haptics.selectionAsync();
+    const key = `${targetMasjid.id}_${field}`;
+    setUpdatingVisibility(key);
+    const updatedLocal = { ...targetMasjid, [field]: value };
+    if (masjid?.id === targetMasjid.id) setMasjid(updatedLocal);
+    setMasjids((prev) => prev.map((m) => (m.id === targetMasjid.id ? updatedLocal : m)));
+    try {
+      const saved = await updateMasjidDetails(targetMasjid.id, { [field]: value });
+      if (!saved) {
+        if (masjid?.id === targetMasjid.id) setMasjid(targetMasjid);
+        setMasjids((prev) => prev.map((m) => (m.id === targetMasjid.id ? targetMasjid : m)));
+        showCustomAlert("Error", "Could not update setting. Please try again.");
+      }
+    } catch {
+      if (masjid?.id === targetMasjid.id) setMasjid(targetMasjid);
+      setMasjids((prev) => prev.map((m) => (m.id === targetMasjid.id ? targetMasjid : m)));
+      showCustomAlert("Error", "Could not update setting. Please try again.");
+    } finally {
+      setUpdatingVisibility(null);
+    }
+  };
+
+  const handleBulkVisibility = async (
+    field: "showSunnahTimes" | "showRamadanTimes",
+    value: boolean
+  ) => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setUpdatingVisibility(`bulk_${field}`);
+    const previousMasjids = masjids;
+    // Optimistically update every masjid immediately so all switches toggle right away
+    setMasjids((prev) => prev.map((m) => ({ ...m, [field]: value })));
+    if (masjid) {
+      setMasjid((prev) => (prev ? { ...prev, [field]: value } : prev));
+    }
+    try {
+      const results = await Promise.allSettled(
+        previousMasjids.map((m) => updateMasjidDetails(m.id, { [field]: value }))
+      );
+      const succeeded = results.filter(
+        (r) => r.status === "fulfilled" && r.value !== null
+      ).length;
+      if (succeeded === 0 && previousMasjids.length > 0) {
+        setMasjids(previousMasjids);
+        showCustomAlert("Error", "Could not update masjids. Please check permissions/internet.");
+      } else {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    } catch {
+      setMasjids(previousMasjids);
+      showCustomAlert("Error", "Failed to update all masjids. Please try again.");
+    } finally {
+      setUpdatingVisibility(null);
+    }
+  };
 
   const [selectedResetMasjid, setSelectedResetMasjid] = useState<Masjid | null>(null);
   const [resetNewPassword, setResetNewPassword] = useState("");
@@ -483,9 +545,11 @@ export default function AdminScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.adminHeader}>
-          <View>
+          <View style={styles.adminHeaderLeft}>
             <Text style={styles.adminGreeting}>Welcome back</Text>
-            <Text style={styles.adminEmail}>{admin.email}</Text>
+            <Text style={styles.adminEmail} numberOfLines={1} ellipsizeMode="tail">
+              {admin.email}
+            </Text>
             <Text style={styles.roleBadge}>
               {admin.role === "super_admin" ? "Super Admin" : "Masjid Admin"}
             </Text>
@@ -507,7 +571,8 @@ export default function AdminScreen() {
             </Pressable>
 
             <Pressable onPress={handleLogout} style={styles.logoutBtn}>
-              <Ionicons name="log-out-outline" size={22} color={Colors.error} />
+              <Ionicons name="log-out-outline" size={18} color={Colors.error} />
+              <Text style={styles.logoutBtnText}>Logout</Text>
             </Pressable>
           </View>
         </View>
@@ -517,7 +582,7 @@ export default function AdminScreen() {
             {/* Stats Cards Row */}
             <View style={styles.statsContainer}>
               <View style={styles.statCard}>
-                <View style={[styles.statIconBadge, { backgroundColor: "rgba(13, 115, 119, 0.08)" }]}>
+                <View style={[styles.statIconBadge, { backgroundColor: "rgba(15, 82, 62, 0.08)" }]}>
                   <Ionicons name="moon-outline" size={18} color={Colors.primary} />
                 </View>
                 <Text style={styles.statValue}>{stats.totalMasjids}</Text>
@@ -534,7 +599,7 @@ export default function AdminScreen() {
 
               <View style={styles.statCard}>
                 <View style={[styles.statIconBadge, { backgroundColor: "rgba(92, 107, 92, 0.08)" }]}>
-                  <Ionicons name="mail-unread-outline" size={18} color="#5C6B5C" />
+                  <Ionicons name="mail-unread-outline" size={18} color="#5F6660" />
                 </View>
                 <Text style={styles.statValue}>{stats.totalFeedbacks}</Text>
                 <Text style={styles.statLabel}>App Feedbacks</Text>
@@ -554,7 +619,7 @@ export default function AdminScreen() {
                   router.push("/(auth)/register");
                 }}
               >
-                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(13, 115, 119, 0.08)" }]}>
+                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(15, 82, 62, 0.08)" }]}>
                   <Ionicons name="add-circle-outline" size={22} color={Colors.primary} />
                 </View>
                 <Text style={styles.actionTitle}>Add Masjid</Text>
@@ -588,7 +653,7 @@ export default function AdminScreen() {
                   setShowLocationModal(true);
                 }}
               >
-                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(13, 115, 119, 0.08)" }]}>
+                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(15, 82, 62, 0.08)" }]}>
                   <Ionicons name="location-outline" size={22} color={Colors.primary} />
                 </View>
                 <Text style={styles.actionTitle}>Manage Cities</Text>
@@ -606,7 +671,7 @@ export default function AdminScreen() {
                 }}
               >
                 <View style={[styles.actionIconWrap, { backgroundColor: "rgba(92, 107, 92, 0.08)" }]}>
-                  <Ionicons name="mail-unread-outline" size={22} color="#5C6B5C" />
+                  <Ionicons name="mail-unread-outline" size={22} color="#5F6660" />
                 </View>
                 <Text style={styles.actionTitle}>Feedbacks</Text>
                 <Text style={styles.actionDesc}>Manage app feedback</Text>
@@ -622,7 +687,7 @@ export default function AdminScreen() {
                   void handleOpenReleaseModal();
                 }}
               >
-                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(13, 115, 119, 0.08)" }]}>
+                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(15, 82, 62, 0.08)" }]}>
                   <Ionicons name="cloud-upload-outline" size={22} color={Colors.primary} />
                 </View>
                 <Text style={styles.actionTitle}>Publish Update</Text>
@@ -656,17 +721,34 @@ export default function AdminScreen() {
                   router.push("/manage-news");
                 }}
               >
-                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(13, 115, 119, 0.08)" }]}>
+                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(15, 82, 62, 0.08)" }]}>
                   <Ionicons name="newspaper-outline" size={22} color={Colors.primary} />
                 </View>
                 <Text style={styles.actionTitle}>Manage News</Text>
                 <Text style={styles.actionDesc}>Publish & edit articles</Text>
               </Pressable>
+
+              <Pressable
+                style={({ pressed }) => [
+                  styles.actionCard,
+                  pressed && styles.btnPressed,
+                ]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowTimingsVisibilityModal(true);
+                }}
+              >
+                <View style={[styles.actionIconWrap, { backgroundColor: "rgba(196, 155, 69, 0.14)" }]}>
+                  <Ionicons name="options-outline" size={22} color={Colors.accentMuted} />
+                </View>
+                <Text style={styles.actionTitle}>Sunnah & Ramadan</Text>
+                <Text style={styles.actionDesc}>Show or hide timings</Text>
+              </Pressable>
             </View>
 
             {/* Directory Header and Search Bar */}
             <View style={styles.directoryHeader}>
-              <Text style={styles.sectionHeaderTitle}>Masjids Directory</Text>
+              <Text style={[styles.sectionHeaderTitle, { marginBottom: 0 }]}>Masjids Directory</Text>
               <View style={styles.directoryCountBadge}>
                 <Text style={styles.directoryCountText}>{filteredMasjids.length} listed</Text>
               </View>
@@ -873,7 +955,7 @@ export default function AdminScreen() {
                           });
                         }}
                       >
-                        <Ionicons name="settings-outline" size={14} color="#5C6B5C" />
+                        <Ionicons name="settings-outline" size={14} color="#5F6660" />
                         <Text style={styles.superManageBtnText}>Manage Info</Text>
                       </Pressable>
                     </View>
@@ -970,6 +1052,56 @@ export default function AdminScreen() {
             </View>
 
             <PrayerTimesCard timetable={masjid.timetable} />
+
+            {/* Sunnah & Ramadan Visibility Controls */}
+            <View style={styles.visibilityCard}>
+              <Text style={styles.visibilityCardTitle}>Timetable Display Options</Text>
+              <Text style={styles.visibilityCardSub}>
+                Control which extra timings are shown on your masjid screen
+              </Text>
+
+              <View style={styles.visibilityRow}>
+                <View style={styles.visibilityLeft}>
+                  <View style={styles.visibilityIconWrap}>
+                    <Ionicons name="moon" size={17} color={Colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.visibilityLabel}>Ramadan Timings</Text>
+                    <Text style={styles.visibilityDesc}>Sehri, Iftar & Taraweeh</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={masjid.showRamadanTimes !== false}
+                  disabled={updatingVisibility === `${masjid.id}_showRamadanTimes`}
+                  onValueChange={(val) =>
+                    void handleToggleMasjidVisibility(masjid, "showRamadanTimes", val)
+                  }
+                  trackColor={{ false: Colors.border, true: Colors.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View style={[styles.visibilityRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+                <View style={styles.visibilityLeft}>
+                  <View style={styles.visibilityIconWrap}>
+                    <Ionicons name="sunny-outline" size={17} color="#D97706" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.visibilityLabel}>Sunnah & Nafl Timings</Text>
+                    <Text style={styles.visibilityDesc}>Sunrise, Ishraq, Chasht, Zawal, Tahajjud</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={masjid.showSunnahTimes !== false}
+                  disabled={updatingVisibility === `${masjid.id}_showSunnahTimes`}
+                  onValueChange={(val) =>
+                    void handleToggleMasjidVisibility(masjid, "showSunnahTimes", val)
+                  }
+                  trackColor={{ false: Colors.border, true: Colors.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
 
             <View style={[styles.sectionHeader, { marginTop: 24 }]}>
               <Text style={styles.sectionTitle}>Masjid Events</Text>
@@ -1463,6 +1595,119 @@ export default function AdminScreen() {
         visible={showMasjidRequestsModal}
         onClose={() => setShowMasjidRequestsModal(false)}
       />
+
+      {/* Super Admin: Manage Ramadan & Sunnah Timings Visibility Modal */}
+      <Modal
+        visible={showTimingsVisibilityModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowTimingsVisibilityModal(false)}
+      >
+        <View style={styles.visibilityModalOverlay}>
+          <View style={styles.visibilityModalSheet}>
+            <View style={styles.visibilityModalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.visibilityModalTitle}>Sunnah & Ramadan Timings</Text>
+                <Text style={styles.visibilityModalSub}>
+                  Enable or disable extra timings for all masjids or individually
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowTimingsVisibilityModal(false)}
+                style={{ padding: 6 }}
+              >
+                <Ionicons name="close" size={24} color={Colors.text} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Master Toggles for All Masjids */}
+            <View style={styles.masterToggleCard}>
+              <View style={styles.visibilityRow}>
+                <View style={styles.visibilityLeft}>
+                  <View style={styles.visibilityIconWrap}>
+                    <Ionicons name="moon" size={16} color={Colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.visibilityLabel}>Show All Ramadan</Text>
+                    <Text style={styles.visibilityDesc}>
+                      {masjids.every((m) => m.showRamadanTimes !== false)
+                        ? "Visible on all masjids"
+                        : "Tap to toggle all masjids"}
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={masjids.length > 0 && masjids.every((m) => m.showRamadanTimes !== false)}
+                  disabled={updatingVisibility === "bulk_showRamadanTimes"}
+                  onValueChange={(val) => void handleBulkVisibility("showRamadanTimes", val)}
+                  trackColor={{ false: Colors.border, true: Colors.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View style={[styles.visibilityRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+                <View style={styles.visibilityLeft}>
+                  <View style={styles.visibilityIconWrap}>
+                    <Ionicons name="sunny-outline" size={16} color="#D97706" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.visibilityLabel}>Show All Sunnah</Text>
+                    <Text style={styles.visibilityDesc}>
+                      {masjids.every((m) => m.showSunnahTimes !== false)
+                        ? "Visible on all masjids"
+                        : "Tap to toggle all masjids"}
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={masjids.length > 0 && masjids.every((m) => m.showSunnahTimes !== false)}
+                  disabled={updatingVisibility === "bulk_showSunnahTimes"}
+                  onValueChange={(val) => void handleBulkVisibility("showSunnahTimes", val)}
+                  trackColor={{ false: Colors.border, true: Colors.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 340 }}>
+              {masjids.map((m) => (
+                <View key={m.id} style={styles.visibilityMasjidRow}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.visibilityMasjidName} numberOfLines={1}>
+                      {m.name}
+                    </Text>
+                    <Text style={styles.visibilityMasjidCity} numberOfLines={1}>
+                      {m.city}
+                    </Text>
+                  </View>
+                  <View style={styles.visibilitySwitchCol}>
+                    <Text style={styles.visibilitySwitchMini}>Ramadan</Text>
+                    <Switch
+                      value={m.showRamadanTimes !== false}
+                      onValueChange={(val) =>
+                        void handleToggleMasjidVisibility(m, "showRamadanTimes", val)
+                      }
+                      trackColor={{ false: Colors.border, true: Colors.primary }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+                  <View style={styles.visibilitySwitchCol}>
+                    <Text style={styles.visibilitySwitchMini}>Sunnah</Text>
+                    <Switch
+                      value={m.showSunnahTimes !== false}
+                      onValueChange={(val) =>
+                        void handleToggleMasjidVisibility(m, "showSunnahTimes", val)
+                      }
+                      trackColor={{ false: Colors.border, true: Colors.primary }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1550,6 +1795,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 20,
     paddingTop: 4,
+    gap: 10,
+  },
+  adminHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
   },
   adminGreeting: {
     fontFamily: "Poppins_400Regular",
@@ -1558,7 +1808,7 @@ const styles = StyleSheet.create({
   },
   adminEmail: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 16,
+    fontSize: 15,
     color: Colors.text,
   },
   roleBadge: {
@@ -1568,17 +1818,27 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   logoutBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: "rgba(192, 57, 43, 0.08)",
+    flexDirection: "row",
     alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 11,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(185, 56, 44, 0.10)",
+    borderWidth: 1,
+    borderColor: "rgba(185, 56, 44, 0.22)",
     justifyContent: "center",
+  },
+  logoutBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12.5,
+    color: Colors.error,
   },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
+    flexShrink: 0,
   },
   bellBtn: {
     width: 42,
@@ -1824,21 +2084,22 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 10,
-    marginBottom: 24,
+    marginBottom: 22,
   },
   statCard: {
     flex: 1,
     backgroundColor: Colors.surface,
     borderRadius: 16,
-    padding: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderColor: Colors.border,
     alignItems: "center",
   },
   statIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 8,
@@ -1864,44 +2125,46 @@ const styles = StyleSheet.create({
   actionGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    justifyContent: "space-between",
+    rowGap: 10,
     marginBottom: 24,
   },
   actionCard: {
-    width: "31%",
+    width: "48.5%",
     backgroundColor: Colors.surface,
     borderRadius: 16,
-    padding: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: Colors.borderLight,
-    alignItems: "center",
+    borderColor: Colors.border,
+    alignItems: "flex-start",
   },
   actionIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   actionTitle: {
-    fontFamily: "Poppins_700Bold",
-    fontSize: 12,
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13.5,
     color: Colors.text,
-    textAlign: "center",
+    textAlign: "left",
   },
   actionDesc: {
     fontFamily: "Poppins_400Regular",
-    fontSize: 9,
-    color: Colors.textMuted,
-    textAlign: "center",
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+    textAlign: "left",
     marginTop: 2,
   },
   directoryHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 12,
   },
   directoryCountBadge: {
     backgroundColor: Colors.overlay,
@@ -1913,6 +2176,158 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
     color: Colors.primary,
+  },
+  visibilityCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  visibilityCardTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 14.5,
+    color: Colors.text,
+  },
+  visibilityCardSub: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+    marginBottom: 8,
+  },
+  visibilityRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+    gap: 10,
+  },
+  visibilityLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    gap: 10,
+  },
+  visibilityIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  visibilityLabel: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13,
+    color: Colors.text,
+  },
+  visibilityDesc: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
+    color: Colors.textSecondary,
+  },
+  visibilityModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.48)",
+    justifyContent: "flex-end",
+  },
+  visibilityModalSheet: {
+    backgroundColor: Colors.background,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 18,
+    paddingBottom: 28,
+    maxHeight: "82%",
+  },
+  visibilityModalHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  visibilityModalTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 18,
+    color: Colors.text,
+  },
+  visibilityModalSub: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  bulkBtnRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 8,
+  },
+  masterToggleCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 14,
+  },
+  bulkBtnPrimary: {
+    flex: 1,
+    backgroundColor: Colors.primary,
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: "center",
+  },
+  bulkBtnPrimaryText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
+    color: "#FFFFFF",
+  },
+  bulkBtnOutline: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  bulkBtnOutlineText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  visibilityMasjidRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 8,
+    gap: 8,
+  },
+  visibilityMasjidName: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 13,
+    color: Colors.text,
+  },
+  visibilityMasjidCity: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
+    color: Colors.textSecondary,
+  },
+  visibilitySwitchCol: {
+    alignItems: "center",
+  },
+  visibilitySwitchMini: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 9.5,
+    color: Colors.textMuted,
+    marginBottom: 2,
   },
   searchBarContainer: {
     flexDirection: "row",

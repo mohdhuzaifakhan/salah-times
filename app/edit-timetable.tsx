@@ -7,6 +7,7 @@ import {
   Pressable,
   ActivityIndicator,
   Platform,
+  Switch,
 } from "react-native";
 import { showCustomAlert } from "@/lib/custom-alert";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,6 +28,8 @@ import {
 } from "@/lib/types";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { refreshPrimaryMasjidNotifications } from "@/lib/notifications";
+import { TimetableScannerModal } from "@/components/TimetableScannerModal";
+import { ExtractedTimetable } from "@/lib/timetable-ocr";
 
 const ALL_TIMETABLE_KEYS: (keyof Timetable)[] = [
   ...PRAYER_ORDER,
@@ -104,6 +107,29 @@ export default function EditTimetableScreen() {
   const [masjidName, setMasjidName] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showSunnahTimes, setShowSunnahTimes] = useState(true);
+  const [showRamadanTimes, setShowRamadanTimes] = useState(true);
+  const [scannerVisible, setScannerVisible] = useState(false);
+
+  const handleApplyScannedTimes = (extracted: ExtractedTimetable) => {
+    if (!formTimetable) return;
+    const next: FormTimetable = { ...formTimetable };
+    let count = 0;
+    for (const key of ALL_TIMETABLE_KEYS) {
+      const entry = extracted[key];
+      if (entry) {
+        next[key] = { time: entry.time, ampm: entry.ampm };
+        count++;
+      }
+    }
+    setFormTimetable(next);
+    if (count > 0) {
+      showCustomAlert(
+        "Times Applied",
+        `${count} prayer time${count > 1 ? "s" : ""} filled from the board. Please review and tap Save Changes.`
+      );
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -124,6 +150,8 @@ export default function EditTimetableScreen() {
               return;
             }
             setFormTimetable(convert24ToForm(m.timetable));
+            setShowSunnahTimes(m.showSunnahTimes !== false);
+            setShowRamadanTimes(m.showRamadanTimes !== false);
             setMasjidName(m.name);
           }
         } catch (error) {
@@ -197,7 +225,10 @@ export default function EditTimetableScreen() {
     setSaving(true);
     try {
       const timetable24 = convertFormTo24(formTimetable);
-      const updated = await updateMasjidTimetable(masjidId, timetable24);
+      const updated = await updateMasjidTimetable(masjidId, timetable24, {
+        showSunnahTimes,
+        showRamadanTimes,
+      });
       if (!updated) {
         showCustomAlert("Error", "Failed to save timetable. Please try again.");
         return;
@@ -249,6 +280,27 @@ export default function EditTimetableScreen() {
       >
         <Text style={styles.title}>Edit Timetable</Text>
         <Text style={styles.subtitle}>{masjidName}</Text>
+
+        {/* Scan Time Board Banner */}
+        {/* <Pressable
+          style={({ pressed }) => [styles.scanBanner, pressed && styles.btnPressed]}
+          onPress={() => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setScannerVisible(true);
+          }}
+        >
+          <View style={styles.scanBannerIcon}>
+            <Ionicons name="scan-outline" size={22} color={Colors.accentLight} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.scanBannerKicker}>AUTO-UPDATE WITH OCR</Text>
+            <Text style={styles.scanBannerTitle}>Scan Time Board Photo</Text>
+            <Text style={styles.scanBannerSub}>
+              Take a photo or choose from gallery to fill times automatically
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.85)" />
+        </Pressable> */}
 
         <View style={styles.sectionHeaderRow}>
           <Ionicons name="time-outline" size={16} color={Colors.primary} />
@@ -310,11 +362,28 @@ export default function EditTimetableScreen() {
           ))}
         </View>
 
-        <View style={styles.sectionHeaderRow}>
-          <Ionicons name="moon" size={16} color={Colors.primary} />
-          <Text style={styles.sectionHeading}>Ramadan Timings</Text>
+        <View style={styles.sectionToggleHeader}>
+          <View style={styles.sectionHeaderRow}>
+            <Ionicons name="moon" size={16} color={Colors.primary} />
+            <Text style={styles.sectionHeading}>Ramadan Timings</Text>
+          </View>
+          <View style={styles.toggleRowRight}>
+            <Text style={styles.toggleLabelText}>
+              {showRamadanTimes ? "Shown" : "Hidden"}
+            </Text>
+            <Switch
+              value={showRamadanTimes}
+              onValueChange={(val) => {
+                void Haptics.selectionAsync();
+                setShowRamadanTimes(val);
+              }}
+              trackColor={{ false: Colors.border, true: Colors.primary }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
         </View>
-        <View style={styles.card}>
+        {showRamadanTimes && (
+          <View style={styles.card}>
           {RAMADAN_TIMES_ORDER.map((prayer) => (
             <View key={prayer} style={styles.row}>
               <View style={styles.rowLeft}>
@@ -369,12 +438,30 @@ export default function EditTimetableScreen() {
             </View>
           ))}
         </View>
+        )}
 
-        <View style={styles.sectionHeaderRow}>
-          <Ionicons name="sunny" size={16} color="#E67E22" />
-          <Text style={styles.sectionHeading}>Other Timings (Sunnah & Nafl)</Text>
+        <View style={styles.sectionToggleHeader}>
+          <View style={styles.sectionHeaderRow}>
+            <Ionicons name="sunny" size={16} color="#E67E22" />
+            <Text style={styles.sectionHeading}>Other Timings (Sunnah & Nafl)</Text>
+          </View>
+          <View style={styles.toggleRowRight}>
+            <Text style={styles.toggleLabelText}>
+              {showSunnahTimes ? "Shown" : "Hidden"}
+            </Text>
+            <Switch
+              value={showSunnahTimes}
+              onValueChange={(val) => {
+                void Haptics.selectionAsync();
+                setShowSunnahTimes(val);
+              }}
+              trackColor={{ false: Colors.border, true: Colors.primary }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
         </View>
-        <View style={styles.card}>
+        {showSunnahTimes && (
+          <View style={styles.card}>
           {OTHER_TIMES_ORDER.map((prayer) => (
             <View key={prayer} style={styles.row}>
               <View style={styles.rowLeft}>
@@ -429,6 +516,7 @@ export default function EditTimetableScreen() {
             </View>
           ))}
         </View>
+        )}
 
         <Text style={styles.hint}>Enter times in 12-hour format (e.g. 05:10 AM, 01:30 PM)</Text>
 
@@ -451,6 +539,12 @@ export default function EditTimetableScreen() {
           )}
         </Pressable>
       </KeyboardAwareScrollViewCompat>
+
+      <TimetableScannerModal
+        visible={scannerVisible}
+        onClose={() => setScannerVisible(false)}
+        onApply={handleApplyScannedTimes}
+      />
     </View>
   );
 }
@@ -459,6 +553,58 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  scanBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.primary,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    marginBottom: 18,
+    gap: 12,
+  },
+  scanBannerIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scanBannerKicker: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 9.5,
+    letterSpacing: 1.1,
+    color: Colors.accentLight,
+  },
+  scanBannerTitle: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14.5,
+    color: "#FFFFFF",
+  },
+  scanBannerSub: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11.5,
+    color: "rgba(255,255,255,0.8)",
+    marginTop: 1,
+  },
+  sectionToggleHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  toggleRowRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  toggleLabelText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 12,
+    color: Colors.textSecondary,
   },
   centered: {
     alignItems: "center",

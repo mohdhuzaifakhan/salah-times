@@ -40,16 +40,16 @@ export const MosqueGraphic: React.FC<MosqueGraphicProps> = ({
         <Defs>
           {/* Main Dome Gradient */}
           <LinearGradient id="mainDomeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor="#14A3A8" />
+            <Stop offset="0%" stopColor="#186B52" />
             <Stop offset="45%" stopColor={Colors.primary} />
-            <Stop offset="100%" stopColor="#095456" />
+            <Stop offset="100%" stopColor="#093A2B" />
           </LinearGradient>
 
           {/* Left / Secondary Dome Gradient */}
           <LinearGradient id="sideDomeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor="#14A3A8" />
+            <Stop offset="0%" stopColor="#186B52" />
             <Stop offset="60%" stopColor={Colors.primary} />
-            <Stop offset="100%" stopColor="#095456" />
+            <Stop offset="100%" stopColor="#093A2B" />
           </LinearGradient>
 
           {/* Facade Wall Gradient */}
@@ -74,7 +74,7 @@ export const MosqueGraphic: React.FC<MosqueGraphicProps> = ({
           <RadialGradient id="cloudGrad" cx="50%" cy="50%" rx="50%" ry="50%">
             <Stop offset="0%" stopColor="#E4F2E9" stopOpacity="0.8" />
             <Stop offset="70%" stopColor="#EDF7F1" stopOpacity="0.4" />
-            <Stop offset="100%" stopColor="#FAFBF6" stopOpacity="0" />
+            <Stop offset="100%" stopColor="#F6F2E9" stopOpacity="0" />
           </RadialGradient>
         </Defs>
 

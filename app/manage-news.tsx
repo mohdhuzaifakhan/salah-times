@@ -123,7 +123,7 @@ export default function ManageNewsScreen() {
           content: (content.trim() || summary.trim()),
           imageUrl: imageUrl.trim() || undefined,
           isFeatured,
-          tagColor: CATEGORY_COLORS[category] || "#0D7377",
+          tagColor: CATEGORY_COLORS[category] || "#0F523E",
         });
         showCustomAlert("Article Updated", "The news article has been updated successfully.");
       } else {
@@ -137,7 +137,7 @@ export default function ManageNewsScreen() {
           content: (content.trim() || summary.trim()),
           imageUrl: imageUrl.trim() || undefined,
           isFeatured,
-          tagColor: CATEGORY_COLORS[category] || "#0D7377",
+          tagColor: CATEGORY_COLORS[category] || "#0F523E",
           createdBy: admin?.email || "Super Admin",
         });
         showCustomAlert("Article Published", "New Islamic news article is now live for all users.");
@@ -557,7 +557,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: Colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: "#EEF2E8",
+    borderBottomColor: "#EFEBE1",
   },
   backBtn: {
     width: 36,
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
   },
   headerCenter: {
     flex: 1,
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 18,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   headerSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -587,7 +587,7 @@ const styles = StyleSheet.create({
   previewBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 20,
   },
   formCardHeader: {
@@ -628,7 +628,7 @@ const styles = StyleSheet.create({
   formTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 15.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   cancelEditBtn: {
     paddingHorizontal: 8,
@@ -648,13 +648,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   textInput: {
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
   imageInputWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === "ios" ? 8 : 4,
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "Poppins_400Regular",
     fontSize: 12.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     padding: 0,
   },
   presetHeading: {
@@ -766,7 +766,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 16,
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderWidth: 1,
     borderColor: "#E2E8F0",
     marginRight: 6,
@@ -801,7 +801,7 @@ const styles = StyleSheet.create({
   toggleTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   toggleSub: {
     fontFamily: "Poppins_400Regular",
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
   listSectionTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 15,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   emptyListBox: {
     paddingVertical: 20,
@@ -847,7 +847,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
   },
   adminArticleBodyRow: {
     flexDirection: "row",
@@ -899,7 +899,7 @@ const styles = StyleSheet.create({
   articleAdminTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginBottom: 4,
   },
   articleAdminSummary: {
@@ -930,7 +930,7 @@ const styles = StyleSheet.create({
   editBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -973,7 +973,7 @@ const styles = StyleSheet.create({
   unauthorizedTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 18,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginBottom: 6,
   },
   unauthorizedSub: {

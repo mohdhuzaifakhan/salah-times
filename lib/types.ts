@@ -27,6 +27,8 @@ export interface Masjid {
   adminUid: string;
   adminEmail?: string;
   timetable: Timetable;
+  showSunnahTimes?: boolean;
+  showRamadanTimes?: boolean;
   createdAt: number;
 }
 

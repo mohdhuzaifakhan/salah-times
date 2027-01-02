@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAFBF6"
+      "backgroundColor": "#F6F2E9"
     },
     "android": {
       "package": "com.huzaifa.salahtimes",
@@ -47,7 +47,7 @@
         "expo-notifications",
         {
           "icon": "./assets/images/icon.png",
-          "color": "#0D7377"
+          "color": "#0F523E"
         }
       ],
       "expo-audio",

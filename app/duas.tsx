@@ -477,7 +477,7 @@ export default function DuasAndAzkarScreen() {
               {/* Hadith Virtue / Benefit (if available and enabled) */}
               {showVirtue && item.virtue && (
                 <View style={styles.virtueBox}>
-                  <Ionicons name="sparkles" size={14} color="#D4A843" style={{ marginRight: 6, marginTop: 1 }} />
+                  <Ionicons name="sparkles" size={14} color="#C49B45" style={{ marginRight: 6, marginTop: 1 }} />
                   <Text style={styles.virtueText}>
                     <Text style={styles.virtueBold}>Spiritual Benefit: </Text>
                     {item.virtue}
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
 
   /* Horizontal Category Chips */
@@ -764,7 +764,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
   },
   cardHeaderRow: {
     flexDirection: "row",
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   categoryBadge: {
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
@@ -821,7 +821,7 @@ const styles = StyleSheet.create({
   duaTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 14.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   duaArabicTitle: {
     fontFamily: "Poppins_500Medium",
@@ -832,13 +832,13 @@ const styles = StyleSheet.create({
 
   /* Arabic Text Frame */
   arabicFrame: {
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#F0F4EC",
+    borderColor: "#EDE7D9",
   },
   arabicText: {
     fontFamily: "Amiri_700Bold",
@@ -882,7 +882,7 @@ const styles = StyleSheet.create({
   translationText: {
     fontFamily: "Poppins_400Regular",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
     lineHeight: 19,
   },
 
@@ -938,7 +938,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: "#F0F7F7",
+    backgroundColor: "#E8F1EC",
     borderWidth: 1,
     borderColor: "#D2EAEA",
   },
@@ -970,7 +970,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginTop: 12,
     marginBottom: 4,
     textAlign: "center",
@@ -1016,7 +1016,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F0F4EC",
+    borderBottomColor: "#EDE7D9",
   },
   modalHeaderTitleGroup: {
     flexDirection: "row",
@@ -1025,7 +1025,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   modalCloseBtn: {
     padding: 4,
@@ -1036,7 +1036,7 @@ const styles = StyleSheet.create({
   prefSectionLabel: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginBottom: 8,
   },
   fontSizeRow: {
@@ -1067,12 +1067,12 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_600SemiBold",
   },
   previewBox: {
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     alignItems: "center",
   },
   previewArabic: {
@@ -1081,12 +1081,12 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   prefSwitchesWrap: {
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 14,
     paddingHorizontal: 14,
     marginBottom: 18,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
   },
   switchRow: {
     flexDirection: "row",
@@ -1094,12 +1094,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F0F4EC",
+    borderBottomColor: "#EDE7D9",
   },
   switchTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   switchDesc: {
     fontFamily: "Poppins_400Regular",

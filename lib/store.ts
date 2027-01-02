@@ -326,11 +326,20 @@ export async function createMasjidWithId(id: string, data: Omit<Masjid, "id" | "
 
 export async function updateMasjidTimetable(
   id: string,
-  timetable: Masjid["timetable"]
+  timetable: Masjid["timetable"],
+  visibility?: { showSunnahTimes?: boolean; showRamadanTimes?: boolean }
 ): Promise<Masjid | null> {
   try {
     const masjidRef = doc(db, MASJIDS_COLLECTION, id);
-    await updateDoc(masjidRef, { timetable });
+    await updateDoc(masjidRef, {
+      timetable,
+      ...(visibility?.showSunnahTimes !== undefined
+        ? { showSunnahTimes: visibility.showSunnahTimes }
+        : {}),
+      ...(visibility?.showRamadanTimes !== undefined
+        ? { showRamadanTimes: visibility.showRamadanTimes }
+        : {}),
+    });
     return await getMasjidById(id);
   } catch (error) {
     console.error("Error updating timetable:", error);

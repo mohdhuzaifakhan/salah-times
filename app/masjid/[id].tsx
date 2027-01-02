@@ -29,6 +29,7 @@ import { getMasjidById, getMasjidEvents } from "@/lib/store";
 import { Masjid, AppEvent } from "@/lib/types";
 import { usePrimaryMasjid } from "@/lib/primary-masjid-context";
 import { useAuth } from "@/lib/auth-context";
+import { useLanguage } from "@/lib/language-context";
 import { usePrayerCountdown } from "@/lib/prayer-timer";
 import { showCustomAlert } from "@/lib/custom-alert";
 import { MasjidDetailSkeleton } from "@/components/Skeleton";
@@ -60,6 +61,7 @@ export default function MasjidDetailScreen() {
   const insets = useSafeAreaInsets();
   const { primaryMasjidId, selectPrimaryMasjid } = usePrimaryMasjid();
   const { admin } = useAuth();
+  const { t } = useLanguage();
 
   const [masjid, setMasjid] = useState<Masjid | null>(null);
   const [events, setEvents] = useState<AppEvent[]>([]);
@@ -277,7 +279,7 @@ export default function MasjidDetailScreen() {
       name: "Fajr",
       time: timetable?.fajr || "",
       icon: "sunny-outline" as const,
-      iconColor: "#D4A843",
+      iconColor: "#C49B45",
     },
     {
       key: "dhuhr",
@@ -291,7 +293,7 @@ export default function MasjidDetailScreen() {
       name: "Asr",
       time: timetable?.asr || "",
       icon: "partly-sunny-outline" as const,
-      iconColor: "#14A3A8",
+      iconColor: "#186B52",
     },
     {
       key: "maghrib",
@@ -318,9 +320,9 @@ export default function MasjidDetailScreen() {
         <Svg width="100%" height={230} viewBox="0 0 360 230" preserveAspectRatio="xMidYMid slice">
           <Defs>
             <LinearGradient id="masjidSkyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <Stop offset="0%" stopColor="#095456" />
-              <Stop offset="60%" stopColor="#0D7377" />
-              <Stop offset="100%" stopColor="#14A3A8" />
+              <Stop offset="0%" stopColor="#093A2B" />
+              <Stop offset="60%" stopColor="#0F523E" />
+              <Stop offset="100%" stopColor="#186B52" />
             </LinearGradient>
             <LinearGradient id="domeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
               <Stop offset="0%" stopColor="#FFFFFF" />
@@ -353,9 +355,9 @@ export default function MasjidDetailScreen() {
 
             {/* Mosque Facade Archways */}
             <Rect x="75" y="100" width="170" height="85" fill="#FFFFFF" opacity={0.9} rx="4" />
-            <Path d="M 145 138 C 145 118, 175 118, 175 138 L 175 185 L 145 185 Z" fill="#0D7377" />
-            <Path d="M 105 144 C 105 128, 125 128, 125 144 L 125 185 L 105 185 Z" fill="#0D7377" />
-            <Path d="M 195 144 C 195 128, 215 128, 215 144 L 215 185 L 195 185 Z" fill="#0D7377" />
+            <Path d="M 145 138 C 145 118, 175 118, 175 138 L 175 185 L 145 185 Z" fill="#0F523E" />
+            <Path d="M 105 144 C 105 128, 125 128, 125 144 L 125 185 L 105 185 Z" fill="#0F523E" />
+            <Path d="M 195 144 C 195 128, 215 128, 215 144 L 215 185 L 195 185 Z" fill="#0F523E" />
           </G>
         </Svg>
 
@@ -433,7 +435,7 @@ export default function MasjidDetailScreen() {
                 style={styles.setPrimaryPill}
                 activeOpacity={0.8}
               >
-                <Ionicons name="star-outline" size={13} color="#0D7377" />
+                <Ionicons name="star-outline" size={13} color="#0F523E" />
                 <Text style={styles.setPrimaryPillText}>Set as Primary</Text>
               </TouchableOpacity>
             )}
@@ -441,7 +443,7 @@ export default function MasjidDetailScreen() {
             <Text style={styles.masjidTitle}>{masjid.name}</Text>
 
             <View style={styles.locationRow}>
-              <Ionicons name="location" size={15} color="#0D7377" style={{ marginRight: 4, marginTop: 1 }} />
+              <Ionicons name="location" size={15} color="#0F523E" style={{ marginRight: 4, marginTop: 1 }} />
               <Text style={styles.locationText} numberOfLines={2}>
                 {masjid.address || [masjid.subDivision, masjid.city, masjid.state].filter(Boolean).join(", ") || "Address not provided"}
               </Text>
@@ -452,7 +454,7 @@ export default function MasjidDetailScreen() {
           <View style={styles.actionButtonsRow}>
             <TouchableOpacity style={styles.actionBox} onPress={handleDirections}>
               <View style={styles.actionIconCircle}>
-                <Ionicons name="navigate-outline" size={20} color="#0D7377" />
+                <Ionicons name="navigate-outline" size={20} color="#0F523E" />
               </View>
               <Text style={styles.actionLabel}>Directions</Text>
             </TouchableOpacity>
@@ -466,7 +468,7 @@ export default function MasjidDetailScreen() {
                 }}
               >
                 <View style={styles.actionIconCircle}>
-                  <Ionicons name="qr-code-outline" size={20} color="#0D7377" />
+                  <Ionicons name="qr-code-outline" size={20} color="#0F523E" />
                 </View>
                 <Text style={styles.actionLabel}>1-Day QR</Text>
               </TouchableOpacity>
@@ -474,7 +476,7 @@ export default function MasjidDetailScreen() {
 
             <TouchableOpacity style={styles.actionBox} onPress={handleShare}>
               <View style={styles.actionIconCircle}>
-                <Ionicons name="share-social-outline" size={20} color="#0D7377" />
+                <Ionicons name="share-social-outline" size={20} color="#0F523E" />
               </View>
               <Text style={styles.actionLabel}>Share</Text>
             </TouchableOpacity>
@@ -496,7 +498,7 @@ export default function MasjidDetailScreen() {
 
             <TouchableOpacity style={styles.actionBox} onPress={handleContact}>
               <View style={styles.actionIconCircle}>
-                <Ionicons name="call-outline" size={19} color="#0D7377" />
+                <Ionicons name="call-outline" size={19} color="#0F523E" />
               </View>
               <Text style={styles.actionLabel}>Contact</Text>
             </TouchableOpacity>
@@ -549,7 +551,7 @@ export default function MasjidDetailScreen() {
                     <Ionicons
                       name={tab.icon as any}
                       size={15}
-                      color={isActive ? "#FFFFFF" : "#0D7377"}
+                      color={isActive ? "#FFFFFF" : "#0F523E"}
                       style={{ marginRight: 6 }}
                     />
                     <Text
@@ -592,18 +594,10 @@ export default function MasjidDetailScreen() {
                         >
                           <Ionicons
                             name={prayer.icon}
-                            size={19}
-                            color={isNext ? "#0D7377" : prayer.iconColor}
+                            size={18}
+                            color={isNext ? "#0F523E" : prayer.iconColor}
                           />
                         </View>
-                        <Text
-                          style={[
-                            styles.prayerNameText,
-                            isNext && styles.prayerNameTextActive,
-                          ]}
-                        >
-                          {prayer.name}
-                        </Text>
                         {isNext && (
                           <View style={styles.upcomingTag}>
                             <Text style={styles.upcomingTagText}>Next</Text>
@@ -613,9 +607,20 @@ export default function MasjidDetailScreen() {
 
                       <Text
                         style={[
+                          styles.prayerNameText,
+                          isNext && styles.prayerNameTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {prayer.name}
+                      </Text>
+
+                      <Text
+                        style={[
                           styles.prayerTimeText,
                           isNext && styles.prayerTimeTextActive,
                         ]}
+                        numberOfLines={1}
                       >
                         {formattedTime}
                       </Text>
@@ -623,15 +628,17 @@ export default function MasjidDetailScreen() {
                   );
                 })}
 
-                {/* Jummah Timing Card */}
+                {/* Jummah Timing Tile */}
                 <View style={styles.prayerRowCard}>
                   <View style={styles.prayerLeftWrap}>
                     <View style={styles.prayerIconBox}>
-                      <Ionicons name="people-outline" size={19} color="#0D7377" />
+                      <Ionicons name="people-outline" size={18} color="#0F523E" />
                     </View>
-                    <Text style={styles.prayerNameText}>Jummah (Friday)</Text>
                   </View>
-                  <Text style={styles.prayerTimeText}>
+                  <Text style={styles.prayerNameText} numberOfLines={1}>
+                    Jummah
+                  </Text>
+                  <Text style={styles.prayerTimeText} numberOfLines={1}>
                     {formatDisplayTime(timetable?.jummah || timetable?.dhuhr)}
                   </Text>
                 </View>
@@ -649,13 +656,12 @@ export default function MasjidDetailScreen() {
                 activeOpacity={0.85}
               >
                 <View style={styles.trilingualIconWrap}>
-                  <Ionicons name="flag" size={18} color="#D97706" />
+                  <Ionicons name="flag" size={15} color="#DC2626" />
                 </View>
                 <View style={styles.trilingualTextWrap}>
-                  <Text style={styles.trilingualTitle}>Report Incorrect Time</Text>
-                  <Text style={styles.trilingualSub}>गलत समय की रिपोर्ट करें • نماز کا غلط وقت بتائیں</Text>
+                  <Text style={styles.trilingualTitle}>{t("report_incorrect_time")}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#D97706" />
+                <Ionicons name="chevron-forward" size={16} color="#B91C1C" />
               </TouchableOpacity>
             </View>
           )}
@@ -663,7 +669,9 @@ export default function MasjidDetailScreen() {
           {/* TAB 2: Sunnah & Ramadan Timings */}
           {activeTab === "Sunnah & Ramadan" && (
             <View style={styles.tabContentContainer}>
-              {/* Sunnah & Optional Timings */}
+              {/* Sunnah & Optional Timings (Admin Configurable) */}
+              {masjid.showSunnahTimes !== false && (
+              <>
               <View style={styles.sectionHeadingRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <Ionicons name="sunny-outline" size={16} color="#D97706" />
@@ -674,7 +682,7 @@ export default function MasjidDetailScreen() {
                     onPress={() => router.push(`/edit-timetable?masjidId=${masjid.id}`)}
                     style={styles.adminEditChip}
                   >
-                    <Ionicons name="create-outline" size={12} color="#0D7377" />
+                    <Ionicons name="create-outline" size={12} color="#0F523E" />
                     <Text style={styles.adminEditChipText}>Edit</Text>
                   </TouchableOpacity>
                 )}
@@ -716,11 +724,15 @@ export default function MasjidDetailScreen() {
                   </Text>
                 </View>
               </View>
+              </>
+              )}
 
-              {/* Ramadan Timings */}
-              <View style={[styles.sectionHeadingRow, { marginTop: 20 }]}>
+              {/* Ramadan Timings (Admin Configurable) */}
+              {masjid.showRamadanTimes !== false && (
+              <>
+              <View style={[styles.sectionHeadingRow, { marginTop: masjid.showSunnahTimes !== false ? 20 : 0 }]}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Ionicons name="moon" size={16} color="#0D7377" />
+                  <Ionicons name="moon" size={16} color="#0F523E" />
                   <Text style={styles.sectionHeadingText}>Ramadan Timings</Text>
                 </View>
                 {isMasjidAdmin && (
@@ -728,7 +740,7 @@ export default function MasjidDetailScreen() {
                     onPress={() => router.push(`/edit-timetable?masjidId=${masjid.id}`)}
                     style={styles.adminEditChip}
                   >
-                    <Ionicons name="create-outline" size={12} color="#0D7377" />
+                    <Ionicons name="create-outline" size={12} color="#0F523E" />
                     <Text style={styles.adminEditChipText}>Edit</Text>
                   </TouchableOpacity>
                 )}
@@ -736,7 +748,7 @@ export default function MasjidDetailScreen() {
 
               <View style={styles.ramadanCard}>
                 <View style={styles.ramadanCol}>
-                  <Ionicons name="alarm-outline" size={18} color="#0D7377" style={{ marginBottom: 4 }} />
+                  <Ionicons name="alarm-outline" size={18} color="#0F523E" style={{ marginBottom: 4 }} />
                   <Text style={styles.ramadanColLabel}>Sehri Ends</Text>
                   <Text style={styles.ramadanColSub}>سحری</Text>
                   <Text style={styles.ramadanColVal}>
@@ -766,6 +778,17 @@ export default function MasjidDetailScreen() {
                   </Text>
                 </View>
               </View>
+              </>
+              )}
+
+              {masjid.showSunnahTimes === false && masjid.showRamadanTimes === false && (
+                <View style={styles.emptyEventsBox}>
+                  <Ionicons name="eye-off-outline" size={30} color={Colors.textMuted} />
+                  <Text style={styles.emptyEventsText}>
+                    Sunnah and Ramadan timings are currently hidden by the masjid admin.
+                  </Text>
+                </View>
+              )}
 
               {/* Trilingual Report Incorrect Time Card */}
               <TouchableOpacity
@@ -779,13 +802,12 @@ export default function MasjidDetailScreen() {
                 activeOpacity={0.85}
               >
                 <View style={styles.trilingualIconWrap}>
-                  <Ionicons name="flag" size={18} color="#D97706" />
+                  <Ionicons name="flag" size={15} color="#DC2626" />
                 </View>
                 <View style={styles.trilingualTextWrap}>
-                  <Text style={styles.trilingualTitle}>Report Incorrect Time</Text>
-                  <Text style={styles.trilingualSub}>गलत समय की रिपोर्ट करें • نماز کا غلط وقت بتائیں</Text>
+                  <Text style={styles.trilingualTitle}>{t("report_incorrect_time")}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#D97706" />
+                <Ionicons name="chevron-forward" size={16} color="#B91C1C" />
               </TouchableOpacity>
             </View>
           )}
@@ -796,7 +818,7 @@ export default function MasjidDetailScreen() {
               {/* Announcements Section */}
               <View style={styles.sectionHeadingRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Ionicons name="megaphone-outline" size={16} color="#0D7377" />
+                  <Ionicons name="megaphone-outline" size={16} color="#0F523E" />
                   <Text style={styles.sectionHeadingText}>Masjid Announcements</Text>
                 </View>
                 {isMasjidAdmin && (
@@ -804,7 +826,7 @@ export default function MasjidDetailScreen() {
                     onPress={() => router.push("/create-event")}
                     style={styles.adminEditChip}
                   >
-                    <Ionicons name="add-circle-outline" size={12} color="#0D7377" />
+                    <Ionicons name="add-circle-outline" size={12} color="#0F523E" />
                     <Text style={styles.adminEditChipText}>Add Notice</Text>
                   </TouchableOpacity>
                 )}
@@ -829,7 +851,7 @@ export default function MasjidDetailScreen() {
               {/* Verified Details Card */}
               <View style={styles.aboutInfoCard}>
                 <View style={styles.infoRow}>
-                  <Ionicons name="business-outline" size={18} color="#0D7377" />
+                  <Ionicons name="business-outline" size={18} color="#0F523E" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.infoRowLabel}>Masjid Name</Text>
                     <Text style={styles.infoRowVal}>{masjid.name}</Text>
@@ -837,7 +859,7 @@ export default function MasjidDetailScreen() {
                 </View>
 
                 <View style={styles.infoRow}>
-                  <Ionicons name="map-outline" size={18} color="#0D7377" />
+                  <Ionicons name="map-outline" size={18} color="#0F523E" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.infoRowLabel}>Location & Area</Text>
                     <Text style={styles.infoRowVal}>
@@ -848,7 +870,7 @@ export default function MasjidDetailScreen() {
 
                 {masjid.subDivision && (
                   <View style={styles.infoRow}>
-                    <Ionicons name="navigate-circle-outline" size={18} color="#0D7377" />
+                    <Ionicons name="navigate-circle-outline" size={18} color="#0F523E" />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.infoRowLabel}>Sub-Division / Tehsil</Text>
                       <Text style={styles.infoRowVal}>{masjid.subDivision}</Text>
@@ -857,7 +879,7 @@ export default function MasjidDetailScreen() {
                 )}
 
                 <View style={styles.infoRow}>
-                  <Ionicons name="shield-checkmark-outline" size={18} color="#0D7377" />
+                  <Ionicons name="shield-checkmark-outline" size={18} color="#0F523E" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.infoRowLabel}>Timetable Verification</Text>
                     <Text style={styles.infoRowVal}>Community Managed & Verified</Text>
@@ -866,7 +888,7 @@ export default function MasjidDetailScreen() {
 
                 {masjid.createdAt ? (
                   <View style={styles.infoRow}>
-                    <Ionicons name="calendar-outline" size={18} color="#0D7377" />
+                    <Ionicons name="calendar-outline" size={18} color="#0F523E" />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.infoRowLabel}>Registered Since</Text>
                       <Text style={styles.infoRowVal}>
@@ -892,7 +914,7 @@ export default function MasjidDetailScreen() {
                   activeOpacity={0.85}
                 >
                   <View style={styles.qrBannerIconWrap}>
-                    <Ionicons name="qr-code-outline" size={20} color="#0D7377" />
+                    <Ionicons name="qr-code-outline" size={20} color="#0F523E" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.qrBannerTitle}>Masjid QR Code & Printable Sign</Text>
@@ -900,7 +922,7 @@ export default function MasjidDetailScreen() {
                       Share or print this QR code for musallis to scan and follow prayer times.
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color="#0D7377" />
+                  <Ionicons name="chevron-forward" size={16} color="#0F523E" />
                 </TouchableOpacity>
               )}
 
@@ -916,13 +938,12 @@ export default function MasjidDetailScreen() {
                 activeOpacity={0.85}
               >
                 <View style={styles.trilingualIconWrap}>
-                  <Ionicons name="flag" size={18} color="#D97706" />
+                  <Ionicons name="flag" size={15} color="#DC2626" />
                 </View>
                 <View style={styles.trilingualTextWrap}>
-                  <Text style={styles.trilingualTitle}>Report Incorrect Time</Text>
-                  <Text style={styles.trilingualSub}>गलत समय की रिपोर्ट करें • نماز کا غلط وقت بتائیں</Text>
+                  <Text style={styles.trilingualTitle}>{t("report_incorrect_time")}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color="#D97706" />
+                <Ionicons name="chevron-forward" size={16} color="#B91C1C" />
               </TouchableOpacity>
             </View>
           )}
@@ -970,7 +991,7 @@ export default function MasjidDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#095456",
+    backgroundColor: "#093A2B",
   },
   heroMediaContainer: {
     height: 230,
@@ -1053,12 +1074,12 @@ const styles = StyleSheet.create({
   setPrimaryPillText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   masjidTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 22,
-    color: "#1A2E1A",
+    color: "#1A221E",
     lineHeight: 28,
     marginBottom: 4,
   },
@@ -1096,10 +1117,10 @@ const styles = StyleSheet.create({
   actionLabel: {
     fontFamily: "Poppins_500Medium",
     fontSize: 11,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   heroCountdownCard: {
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 18,
     padding: 16,
     marginBottom: 16,
@@ -1157,7 +1178,7 @@ const styles = StyleSheet.create({
   horizontalTabChip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     paddingVertical: 9,
     paddingHorizontal: 16,
     borderRadius: 22,
@@ -1166,8 +1187,8 @@ const styles = StyleSheet.create({
     height: 42,
   },
   horizontalTabChipActive: {
-    backgroundColor: "#0D7377",
-    borderColor: "#0D7377",
+    backgroundColor: "#0F523E",
+    borderColor: "#0F523E",
   },
   horizontalTabText: {
     fontFamily: "Poppins_500Medium",
@@ -1184,33 +1205,40 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   prayerListContainer: {
-    gap: 8,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 10,
   },
   prayerRowCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    width: "48.5%",
+    flexDirection: "column",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 13,
     borderWidth: 1,
-    borderColor: "#EEF3EC",
+    borderColor: Colors.border,
+    gap: 5,
   },
   prayerRowCardActive: {
-    backgroundColor: "#E0F2F1",
-    borderColor: "#80CBC4",
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primary,
   },
   prayerLeftWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    justifyContent: "space-between",
+    width: "100%",
+    marginBottom: 2,
   },
   prayerIconBox: {
     width: 34,
     height: 34,
-    borderRadius: 17,
-    backgroundColor: "#F7FAF8",
+    borderRadius: 10,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1219,15 +1247,15 @@ const styles = StyleSheet.create({
   },
   prayerNameText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 14.5,
-    color: "#1A2E1A",
+    fontSize: 13.5,
+    color: Colors.text,
   },
   prayerNameTextActive: {
-    color: "#0D7377",
+    color: Colors.primary,
     fontFamily: "Poppins_700Bold",
   },
   upcomingTag: {
-    backgroundColor: "#0D7377",
+    backgroundColor: Colors.primary,
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
@@ -1238,13 +1266,13 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   prayerTimeText: {
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Poppins_700Bold",
     fontSize: 15,
-    color: "#1A2E1A",
+    color: Colors.text,
   },
   prayerTimeTextActive: {
-    color: "#0D7377",
-    fontFamily: "Poppins_600SemiBold",
+    color: Colors.primary,
+    fontFamily: "Poppins_700Bold",
   },
   sectionHeadingRow: {
     flexDirection: "row",
@@ -1255,7 +1283,7 @@ const styles = StyleSheet.create({
   sectionHeadingText: {
     fontFamily: "Poppins_700Bold",
     fontSize: 15,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   adminEditChip: {
     flexDirection: "row",
@@ -1269,7 +1297,7 @@ const styles = StyleSheet.create({
   adminEditChipText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   timingsGrid: {
     flexDirection: "row",
@@ -1297,7 +1325,7 @@ const styles = StyleSheet.create({
   gridTimingVal: {
     fontFamily: "Poppins_500Medium",
     fontSize: 13.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   ramadanCard: {
     flexDirection: "row",
@@ -1317,7 +1345,7 @@ const styles = StyleSheet.create({
   ramadanColLabel: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   ramadanColSub: {
     fontFamily: "Poppins_400Regular",
@@ -1328,7 +1356,7 @@ const styles = StyleSheet.create({
   ramadanColVal: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13.5,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   ramadanColDivider: {
     width: 1,
@@ -1338,20 +1366,20 @@ const styles = StyleSheet.create({
   trilingualReportCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFBEB",
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 11,
     borderWidth: 1,
-    borderColor: "#FDE68A",
-    marginTop: 18,
-    gap: 12,
+    borderColor: "#FECACA",
+    marginTop: 14,
+    gap: 8,
   },
   trilingualIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#FEF3C7",
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: "#FEE2E2",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1360,13 +1388,13 @@ const styles = StyleSheet.create({
   },
   trilingualTitle: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 13.5,
-    color: "#92400E",
+    fontSize: 12.5,
+    color: "#B91C1C",
   },
   trilingualSub: {
     fontFamily: "Poppins_500Medium",
     fontSize: 11,
-    color: "#B45309",
+    color: "#B91C1C",
     marginTop: 1,
   },
   emptyEventsBox: {
@@ -1415,7 +1443,7 @@ const styles = StyleSheet.create({
   infoRowVal: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginTop: 1,
   },
   qrBannerCard: {
@@ -1439,12 +1467,12 @@ const styles = StyleSheet.create({
   qrBannerTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   qrBannerSub: {
     fontFamily: "Poppins_400Regular",
     fontSize: 11,
-    color: "#095456",
+    color: "#093A2B",
     marginTop: 1,
   },
   fabBtn: {
@@ -1454,7 +1482,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1471,7 +1499,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 24,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     width: "100%",
     maxWidth: 320,
   },
@@ -1487,7 +1515,7 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 18,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginBottom: 6,
   },
   errorSubtitle: {
@@ -1500,7 +1528,7 @@ const styles = StyleSheet.create({
   errorBackBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 18,

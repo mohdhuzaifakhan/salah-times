@@ -18,6 +18,7 @@ import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
+import * as ExpoLocation from "expo-location";
 import Svg, { Circle, Rect, Path, G, Defs, LinearGradient, Stop } from "react-native-svg";
 import Colors from "@/constants/colors";
 import { usePrimaryMasjid } from "@/lib/primary-masjid-context";
@@ -57,18 +58,33 @@ function openMasjidDirections(masjid: Masjid) {
   });
 }
 
-// Open live map search showing all masjids in user's city
-function openAllNearbyInMaps(city?: string | null) {
+// Open live Google Maps centered on user's GPS coords (or city) within chosen KM radius
+function openAllNearbyInMaps(
+  city?: string | null,
+  coords?: { latitude: number; longitude: number } | null,
+  radiusKm = 1
+) {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  const query = encodeURIComponent(city ? `masjids in ${city}` : "masjids near me");
-  const mapUrl = Platform.select({
-    ios: `maps:0,0?q=${query}`,
-    android: `geo:0,0?q=${query}`,
-    default: `https://www.google.com/maps/search/?api=1&query=${query}`,
-  });
+  const query = encodeURIComponent(city ? `masjid near ${city}` : "masjid near me");
+  const zoom = radiusKm <= 1 ? 15 : radiusKm <= 2 ? 14 : radiusKm <= 4 ? 13 : 12;
+
+  const mapUrl = coords
+    ? Platform.select({
+        ios: `maps://?q=masjid&sll=${coords.latitude},${coords.longitude}&z=${zoom}`,
+        android: `geo:${coords.latitude},${coords.longitude}?q=masjid&z=${zoom}`,
+        default: `https://www.google.com/maps/search/masjid/@${coords.latitude},${coords.longitude},${zoom}z`,
+      })
+    : Platform.select({
+        ios: `maps:0,0?q=${query}`,
+        android: `geo:0,0?q=${query}`,
+        default: `https://www.google.com/maps/search/?api=1&query=${query}`,
+      });
 
   void Linking.openURL(mapUrl as string).catch(() => {
-    void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${query}`);
+    const fallback = coords
+      ? `https://www.google.com/maps/search/masjid/@${coords.latitude},${coords.longitude},${zoom}z`
+      : `https://www.google.com/maps/search/?api=1&query=${query}`;
+    void Linking.openURL(fallback);
   });
 }
 
@@ -103,7 +119,7 @@ function NearbyMasjidCardItem({
             <Ionicons
               name={isPrimary ? "star" : "business"}
               size={18}
-              color={isPrimary ? "#D97706" : "#0D7377"}
+              color={isPrimary ? "#D97706" : "#0F523E"}
             />
           </View>
           <View style={{ flex: 1 }}>
@@ -118,7 +134,7 @@ function NearbyMasjidCardItem({
               )}
             </View>
             <View style={styles.cardLocationRow}>
-              <Ionicons name="location-sharp" size={13} color="#0D7377" />
+              <Ionicons name="location-sharp" size={13} color="#0F523E" />
               <Text style={styles.cardLocationText} numberOfLines={1}>
                 {[masjid.subDivision, masjid.city].filter(Boolean).join(", ") || masjid.address}
               </Text>
@@ -138,7 +154,7 @@ function NearbyMasjidCardItem({
             <Text style={styles.countdownNextTime}>{countdown.nextPrayerTimeFormatted}</Text>
           </View>
           <View style={styles.countdownTimerBadge}>
-            <Ionicons name="time-outline" size={12} color="#0D7377" />
+            <Ionicons name="time-outline" size={12} color="#0F523E" />
             <Text style={styles.countdownTimerBadgeText}>
               {countdown.isNow ? "NOW" : `in ${countdown.formattedRemaining}`}
             </Text>
@@ -183,7 +199,7 @@ function NearbyMasjidCardItem({
           onPress={onPress}
           activeOpacity={0.8}
         >
-          <Ionicons name="time-outline" size={15} color="#0D7377" />
+          <Ionicons name="time-outline" size={15} color="#0F523E" />
           <Text style={styles.detailsBtnText}>Timetable</Text>
         </TouchableOpacity>
 
@@ -216,6 +232,39 @@ export default function NearbyMasjidsScreen() {
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [sortBy, setSortBy] = useState<"name" | "subdivision">("name");
   const [filterSubDivision, setFilterSubDivision] = useState<string | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number>(1);
+  const [userCoords, setUserCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
+        if (status !== "granted") return;
+        let pos: ExpoLocation.LocationObject;
+        try {
+          pos = await ExpoLocation.getCurrentPositionAsync({
+            accuracy: ExpoLocation.Accuracy.High,
+          });
+        } catch {
+          pos = await ExpoLocation.getCurrentPositionAsync({
+            accuracy: ExpoLocation.Accuracy.Balanced,
+          });
+        }
+        if (mounted) {
+          setUserCoords({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          });
+        }
+      } catch {
+        // Ignore GPS errors; falls back to city-based Google Maps search
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Load real masjids from database
   const loadMasjidsData = useCallback(async () => {
@@ -349,7 +398,7 @@ export default function NearbyMasjidsScreen() {
           activeOpacity={0.8}
           accessibilityLabel="Change city location"
         >
-          <Ionicons name="location" size={15} color="#0D7377" />
+          <Ionicons name="location" size={15} color="#0F523E" />
           <Text style={styles.headerLocationTitle} numberOfLines={1}>
             {selectedCity || "Select City"}
           </Text>
@@ -447,25 +496,25 @@ export default function NearbyMasjidsScreen() {
                 {/* Masjid Map Pins */}
                 {/* Pin 1: Primary Masjid */}
                 <G transform="translate(100, 32)">
-                  <Circle cx="12" cy="12" r="14" fill="#0D7377" />
+                  <Circle cx="12" cy="12" r="14" fill="#0F523E" />
                   <Circle cx="12" cy="12" r="5" fill="#FFD700" />
                 </G>
 
                 {/* Pin 2 */}
                 <G transform="translate(245, 38)">
-                  <Circle cx="12" cy="12" r="12" fill="#0D7377" />
+                  <Circle cx="12" cy="12" r="12" fill="#0F523E" />
                   <Circle cx="12" cy="12" r="4.5" fill="#FFFFFF" />
                 </G>
 
                 {/* Pin 3 */}
                 <G transform="translate(125, 105)">
-                  <Circle cx="12" cy="12" r="11" fill="#14A3A8" />
+                  <Circle cx="12" cy="12" r="11" fill="#186B52" />
                   <Circle cx="12" cy="12" r="4" fill="#FFFFFF" />
                 </G>
 
                 {/* Pin 4 */}
                 <G transform="translate(260, 98)">
-                  <Circle cx="12" cy="12" r="11" fill="#14A3A8" />
+                  <Circle cx="12" cy="12" r="11" fill="#186B52" />
                   <Circle cx="12" cy="12" r="4" fill="#FFFFFF" />
                 </G>
               </Svg>
@@ -485,12 +534,48 @@ export default function NearbyMasjidsScreen() {
 
                 <TouchableOpacity
                   style={styles.openMapPillBtn}
-                  onPress={() => openAllNearbyInMaps(selectedCity)}
+                  onPress={() => openAllNearbyInMaps(selectedCity, userCoords, radiusKm)}
                   activeOpacity={0.85}
                 >
                   <Ionicons name="map" size={14} color="#FFFFFF" />
-                  <Text style={styles.openMapPillText}>Open Live Map</Text>
+                  <Text style={styles.openMapPillText}>Google Maps ({radiusKm} km)</Text>
                 </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* KM Radius Selector Sheet Header (Matches Reference) */}
+            <View style={styles.radiusSheetCard}>
+              <View style={styles.radiusHeaderRow}>
+                <Text style={styles.radiusTitle}>
+                  {filteredMasjids.length} {filteredMasjids.length === 1 ? "masjid" : "masjids"} within {radiusKm} km
+                </Text>
+                <Text style={styles.radiusSortLabel}>Nearest first</Text>
+              </View>
+
+              <View style={styles.radiusTrack}>
+                {[1, 2, 3, 4, 5].map((km) => {
+                  const active = radiusKm === km;
+                  return (
+                    <TouchableOpacity
+                      key={km}
+                      style={[styles.radiusPill, active && styles.radiusPillActive]}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        setRadiusKm(km);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.radiusPillText,
+                          active && styles.radiusPillTextActive,
+                        ]}
+                      >
+                        {km} km
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           </View>
@@ -538,7 +623,7 @@ export default function NearbyMasjidsScreen() {
             }}
           >
             <View style={styles.bottomBtnIconCircle}>
-              <Ionicons name="navigate" size={18} color="#0D7377" />
+              <Ionicons name="navigate" size={18} color="#0F523E" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.bottomBtnTitle} numberOfLines={1}>
@@ -715,7 +800,7 @@ const styles = StyleSheet.create({
   headerLocationTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   headerMapBtn: {
     padding: 6,
@@ -743,7 +828,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "Poppins_400Regular",
     fontSize: 13.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   filterIconBtn: {
     width: 46,
@@ -756,8 +841,8 @@ const styles = StyleSheet.create({
     borderColor: "#E2EBE5",
   },
   filterIconBtnActive: {
-    backgroundColor: "#0D7377",
-    borderColor: "#0D7377",
+    backgroundColor: "#0F523E",
+    borderColor: "#0F523E",
   },
   listContent: {
     paddingHorizontal: 20,
@@ -803,7 +888,7 @@ const styles = StyleSheet.create({
   mapInfoTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   mapInfoSub: {
     fontFamily: "Poppins_400Regular",
@@ -813,7 +898,7 @@ const styles = StyleSheet.create({
   openMapPillBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 16,
@@ -834,7 +919,7 @@ const styles = StyleSheet.create({
     borderColor: "#E6EDE8",
   },
   masjidCardPrimary: {
-    borderColor: "#0D7377",
+    borderColor: "#0F523E",
     backgroundColor: "#FBFDFB",
   },
   cardHeaderPressable: {
@@ -862,7 +947,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 15,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   primaryPillTag: {
     backgroundColor: "#FEF3C7",
@@ -909,12 +994,12 @@ const styles = StyleSheet.create({
   countdownNextName: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   countdownNextTime: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   countdownTimerBadge: {
     flexDirection: "row",
@@ -928,7 +1013,7 @@ const styles = StyleSheet.create({
   countdownTimerBadgeText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 10.5,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   cardTimesRow: {
     flexDirection: "row",
@@ -950,7 +1035,7 @@ const styles = StyleSheet.create({
   timeSlotValue: {
     fontFamily: "Poppins_500Medium",
     fontSize: 11.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   cardActionRow: {
     flexDirection: "row",
@@ -963,7 +1048,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 10,
     paddingVertical: 8,
     gap: 5,
@@ -986,7 +1071,7 @@ const styles = StyleSheet.create({
   detailsBtnText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   setPrimaryBtn: {
     flexDirection: "row",
@@ -1010,7 +1095,7 @@ const styles = StyleSheet.create({
     right: 20,
   },
   bottomNavBtn: {
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 20,
     paddingVertical: 10,
     paddingHorizontal: 14,
@@ -1044,13 +1129,13 @@ const styles = StyleSheet.create({
     paddingVertical: 36,
     paddingHorizontal: 20,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginVertical: 12,
   },
   emptyTitleText: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginTop: 10,
   },
   emptySubText: {
@@ -1064,7 +1149,7 @@ const styles = StyleSheet.create({
   emptySwitchCityBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 16,
@@ -1098,7 +1183,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 17,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   modalSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -1112,7 +1197,7 @@ const styles = StyleSheet.create({
   modalSectionTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginBottom: 8,
   },
   modalSortRow: {
@@ -1124,7 +1209,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     borderRadius: 12,
     paddingVertical: 10,
     gap: 6,
@@ -1132,13 +1217,13 @@ const styles = StyleSheet.create({
     borderColor: "#E2EDE7",
   },
   modalSortBtnActive: {
-    backgroundColor: "#0D7377",
-    borderColor: "#0D7377",
+    backgroundColor: "#0F523E",
+    borderColor: "#0F523E",
   },
   modalSortBtnText: {
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   modalSortBtnTextActive: {
     color: "#FFFFFF",
@@ -1150,7 +1235,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   modalSubDivChip: {
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     borderRadius: 16,
     paddingVertical: 6,
     paddingHorizontal: 12,
@@ -1158,8 +1243,8 @@ const styles = StyleSheet.create({
     borderColor: "#E2EDE7",
   },
   modalSubDivChipActive: {
-    backgroundColor: "#0D7377",
-    borderColor: "#0D7377",
+    backgroundColor: "#0F523E",
+    borderColor: "#0F523E",
   },
   modalSubDivChipText: {
     fontFamily: "Poppins_500Medium",
@@ -1179,7 +1264,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     borderRadius: 14,
     paddingVertical: 12,
   },
@@ -1192,7 +1277,7 @@ const styles = StyleSheet.create({
     flex: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 14,
     paddingVertical: 12,
   },
@@ -1200,5 +1285,57 @@ const styles = StyleSheet.create({
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13.5,
     color: "#FFFFFF",
+  },
+  radiusSheetCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  radiusHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  radiusTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 15,
+    color: Colors.text,
+  },
+  radiusSortLabel: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  radiusTrack: {
+    flexDirection: "row",
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
+  },
+  radiusPill: {
+    flex: 1,
+    paddingVertical: 7,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 9,
+  },
+  radiusPillActive: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  radiusPillText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  radiusPillTextActive: {
+    fontFamily: "Poppins_600SemiBold",
+    color: Colors.primary,
   },
 });

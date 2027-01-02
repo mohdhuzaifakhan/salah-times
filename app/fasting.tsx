@@ -277,7 +277,7 @@ export default function FastingScreen() {
           {/* Sehri & Iftar Quick Row */}
           <View style={styles.timingPillsRow}>
             <View style={styles.timingPill}>
-              <View style={[styles.timingIconWrap, { backgroundColor: "#EAF4F4" }]}>
+              <View style={[styles.timingIconWrap, { backgroundColor: "#E8F1EC" }]}>
                 <Ionicons name="alarm-outline" size={16} color={Colors.primary} />
               </View>
               <View>
@@ -309,7 +309,7 @@ export default function FastingScreen() {
         {/* Voluntary / Sunnah Fasting Banner (if applicable) */}
         {(isMondayOrThursday || isAyyamAlBeed) && (
           <View style={styles.sunnahDayBanner}>
-            <Ionicons name="sparkles" size={18} color="#D4A843" style={{ marginRight: 10 }} />
+            <Ionicons name="sparkles" size={18} color="#C49B45" style={{ marginRight: 10 }} />
             <View style={{ flex: 1 }}>
               <Text style={styles.sunnahBannerTitle}>
                 {isAyyamAlBeed
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   locationChip: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F0F7F7",
+    backgroundColor: "#E8F1EC",
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
@@ -603,7 +603,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 14,
   },
   countdownStatusRow: {
@@ -615,12 +615,12 @@ const styles = StyleSheet.create({
   statusBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   statusDot: {
     width: 7,
@@ -637,7 +637,7 @@ const styles = StyleSheet.create({
   statusBadgeText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   hijriHeaderDate: {
     fontFamily: "Poppins_500Medium",
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
   countdownMainTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
     textAlign: "center",
     marginTop: 2,
   },
@@ -667,13 +667,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   digitBox: {
-    backgroundColor: "#F4FAF9",
+    backgroundColor: "#F2F6F3",
     borderRadius: 14,
     paddingVertical: 10,
     paddingHorizontal: 14,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#D2E8E8",
+    borderColor: "#CEE0D6",
     minWidth: 70,
   },
   digitValue: {
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
   progressBarBackground: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     overflow: "hidden",
   },
   progressBarFill: {
@@ -737,11 +737,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 12,
     padding: 10,
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   timingIconWrap: {
     width: 34,
@@ -814,7 +814,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 14,
   },
   trackerHeaderRow: {
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
   trackerTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 14.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   trackerSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -834,13 +834,13 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
   },
   trackerCounterBadge: {
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#D2E8E8",
+    borderColor: "#CEE0D6",
   },
   trackerCounterNum: {
     fontFamily: "Poppins_700Bold",
@@ -856,7 +856,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F0F7F7",
+    backgroundColor: "#E8F1EC",
     borderRadius: 12,
     paddingVertical: 10,
     borderWidth: 1,
@@ -881,7 +881,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 14,
   },
   sectionTitleRow: {
@@ -892,14 +892,14 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 14.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   duaItemCard: {
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 14,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
     marginBottom: 12,
   },
   duaItemHeader: {
@@ -908,7 +908,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   duaBadgeTeal: {
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 8,
@@ -934,7 +934,7 @@ const styles = StyleSheet.create({
   duaItemTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     flex: 1,
   },
   copyDuaBtn: {
@@ -947,7 +947,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#F0F4EC",
+    borderColor: "#EDE7D9",
   },
   arabicDuaText: {
     fontFamily: "Amiri_700Bold",
@@ -968,7 +968,7 @@ const styles = StyleSheet.create({
   transDuaText: {
     fontFamily: "Poppins_400Regular",
     fontSize: 12,
-    color: "#1A2E1A",
+    color: "#1A221E",
     lineHeight: 17,
   },
   sourceDuaText: {
@@ -984,7 +984,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
   },
   accordionHeader: {
     flexDirection: "row",
@@ -992,19 +992,19 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F0F4EC",
+    borderBottomColor: "#EDE7D9",
   },
   accordionTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
     flex: 1,
     marginRight: 8,
   },
   accordionBody: {
     paddingVertical: 10,
     paddingHorizontal: 8,
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 10,
     marginVertical: 4,
   },

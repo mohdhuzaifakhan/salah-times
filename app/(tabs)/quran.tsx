@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 18,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   searchBarWrap: {
     flexDirection: "row",
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "Poppins_400Regular",
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   listContent: {
     paddingHorizontal: 20,
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 16,
   },
   progressRingWrap: {
@@ -379,13 +379,13 @@ const styles = StyleSheet.create({
   continueSurahName: {
     fontFamily: "Poppins_700Bold",
     fontSize: 14.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginTop: -1,
   },
   continueMeta: {
     fontFamily: "Poppins_400Regular",
     fontSize: 11.5,
-    color: "#5C6B5C",
+    color: "#5F6660",
     marginBottom: 8,
   },
   resumeBtn: {
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   },
   subTabsRow: {
     flexDirection: "row",
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     borderRadius: 24,
     padding: 4,
     marginBottom: 14,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
   surahName: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   arabicSmall: {
     fontFamily: "Amiri_700Bold",
@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
   revelationType: {
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
-    color: "#8A998A",
+    color: "#8C8F85",
     width: 58,
     textAlign: "right",
   },

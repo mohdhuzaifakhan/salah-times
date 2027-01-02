@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 18,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   searchBtn: {
     padding: 6,
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
   actionItemLabel: {
     fontFamily: "Poppins_500Medium",
     fontSize: 11.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     textAlign: "center",
   },
   sectionHeaderRow: {
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   cardsRow: {
     flexDirection: "row",
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
   },
   serviceIconWrap: {
     width: 44,
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   serviceCardTitle: {
     fontFamily: "Poppins_500Medium",
     fontSize: 11,
-    color: "#1A2E1A",
+    color: "#1A221E",
     textAlign: "center",
   },
   rewardHeroCard: {

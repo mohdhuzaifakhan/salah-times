@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "Poppins_700Bold",
     fontSize: 20,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   subtitle: {
     fontFamily: "Poppins_400Regular",
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   closeBtn: {
     padding: 6,
     borderRadius: 20,
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
   },
   progressCard: {
     backgroundColor: "#E8F4EC",
@@ -184,10 +184,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   itemRowDone: {
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     borderColor: "#A0D5D6",
   },
   checkCircle: {
@@ -207,12 +207,12 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontFamily: "Poppins_500Medium",
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
     flex: 1,
   },
   itemTitleDone: {
     textDecorationLine: "line-through",
-    color: "#8A998A",
+    color: "#8C8F85",
   },
 });
 

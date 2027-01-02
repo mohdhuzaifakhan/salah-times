@@ -17,6 +17,7 @@ import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { usePrimaryMasjid } from "@/lib/primary-masjid-context";
 import { useLocation } from "@/lib/location-context";
+import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import { usePrayerCountdown } from "@/lib/prayer-timer";
 import { calculateSolarPrayerTimes, getCoordsForCity } from "@/lib/prayer-calculation";
@@ -52,6 +53,7 @@ export default function PrayerTimesDetailScreen() {
   } = usePrimaryMasjid();
   const { selectedCity } = useLocation();
   const { admin } = useAuth();
+  const { t } = useLanguage();
 
   const cityCoords = useMemo(
     () => getCoordsForCity(primaryMasjid?.city || selectedCity),
@@ -127,7 +129,7 @@ export default function PrayerTimesDetailScreen() {
       name: "Fajr",
       time: timetable?.fajr || "",
       icon: "sunny-outline" as const,
-      iconColor: "#D4A843",
+      iconColor: "#C49B45",
     },
     {
       key: "dhuhr" as PrayerKey,
@@ -141,7 +143,7 @@ export default function PrayerTimesDetailScreen() {
       name: "Asr",
       time: timetable?.asr || "",
       icon: "partly-sunny-outline" as const,
-      iconColor: "#14A3A8",
+      iconColor: "#186B52",
     },
     {
       key: "maghrib" as PrayerKey,
@@ -282,7 +284,7 @@ export default function PrayerTimesDetailScreen() {
           />
         }
       >
-        {/* Top Trilingual "Report Incorrect Time" Button / Card (Hindi, Urdu, English) */}
+        {/* Compact Red "Report Incorrect Time" Bar */}
         <TouchableOpacity
           style={styles.topReportCard}
           onPress={handleReportIncorrectTime}
@@ -291,28 +293,16 @@ export default function PrayerTimesDetailScreen() {
         >
           <View style={styles.topReportLeft}>
             <View style={styles.topReportIconWrap}>
-              <Ionicons name="flag" size={18} color="#D97706" />
+              <Ionicons name="flag" size={15} color="#DC2626" />
             </View>
-            <View style={styles.topReportTextCol}>
-              <View style={styles.topReportTitleRow}>
-                <Text style={styles.topReportTitleEn}>Report Incorrect Time</Text>
-                <View style={styles.topReportBadge}>
-                  <Text style={styles.topReportBadgeText}>Correction</Text>
-                </View>
-              </View>
-
-              {/* Multi-language subtitle: Hindi and Urdu */}
-              <View style={styles.topReportLangRow}>
-                <Text style={styles.topReportLangHi}>गलत समय की रिपोर्ट करें</Text>
-                <Text style={styles.topReportLangDot}>•</Text>
-                <Text style={styles.topReportLangUr}>نماز کا غلط وقت بتائیں</Text>
-              </View>
-            </View>
+            <Text style={styles.topReportTitleEn} numberOfLines={1}>
+              {t("report_incorrect_time")}
+            </Text>
           </View>
 
           <View style={styles.topReportActionPill}>
-            <Text style={styles.topReportActionText}>Report</Text>
-            <Ionicons name="chevron-forward" size={13} color="#B45309" />
+            <Text style={styles.topReportActionText}>{t("report")}</Text>
+            <Ionicons name="chevron-forward" size={12} color="#B91C1C" />
           </View>
         </TouchableOpacity>
 
@@ -381,78 +371,62 @@ export default function PrayerTimesDetailScreen() {
                   >
                     <Ionicons
                       name={prayer.icon}
-                      size={20}
+                      size={18}
                       color={isNext ? Colors.primary : prayer.iconColor}
                     />
                   </View>
-
-                  <View>
-                    <View style={styles.prayerNameRow}>
-                      <Text
-                        style={[
-                          styles.prayerNameText,
-                          isNext && styles.prayerNameTextActive,
-                        ]}
-                      >
-                        {prayer.name}
-                      </Text>
-                      {isNext && (
-                        <View style={styles.activeTag}>
-                          <Text style={styles.activeTagText}>Upcoming</Text>
-                        </View>
-                      )}
+                  {isNext && (
+                    <View style={styles.activeTag}>
+                      <Text style={styles.activeTagText}>Next</Text>
                     </View>
-                  </View>
+                  )}
                 </View>
 
-                <View style={styles.prayerRightWrap}>
-                  <Text
-                    style={[
-                      styles.prayerTimeText,
-                      isNext && styles.prayerTimeTextActive,
-                    ]}
-                  >
-                    {formattedTime}
-                  </Text>
+                <Text
+                  style={[
+                    styles.prayerNameText,
+                    isNext && styles.prayerNameTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {prayer.name}
+                </Text>
 
-                  <TouchableOpacity
-                    onPress={() => toggleSound(prayer.key)}
-                    style={styles.soundBtn}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityLabel={isMuted ? "Unmute prayer reminder" : "Mute prayer reminder"}
-                  >
-                    <Ionicons
-                      name={isMuted ? "notifications-off-outline" : "notifications-outline"}
-                      size={18}
-                      color={isMuted ? "#94A3B8" : isNext ? Colors.primary : "#0D7377"}
-                    />
-                  </TouchableOpacity>
-                </View>
+                <Text
+                  style={[
+                    styles.prayerTimeText,
+                    isNext && styles.prayerTimeTextActive,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {formattedTime}
+                </Text>
               </View>
             );
           })}
 
-          {/* Distinct Jummah Row if configured separately on non-Friday */}
+          {/* Distinct Jummah Tile if configured separately on non-Friday */}
           {hasDistinctJummah && (
             <View style={styles.prayerRowCard}>
               <View style={styles.prayerLeftWrap}>
                 <View style={styles.prayerIconBox}>
-                  <Ionicons name="people-outline" size={20} color={Colors.primary} />
+                  <Ionicons name="people-outline" size={18} color={Colors.primary} />
                 </View>
-                <Text style={styles.prayerNameText}>Jummah (Friday)</Text>
+                <View style={{ width: 24 }} />
               </View>
 
-              <View style={styles.prayerRightWrap}>
-                <Text style={styles.prayerTimeText}>
-                  {formatDisplayTime(timetable?.jummah)}
-                </Text>
-                <View style={{ width: 28 }} />
-              </View>
+              <Text style={styles.prayerNameText} numberOfLines={1}>
+                Jummah
+              </Text>
+              <Text style={styles.prayerTimeText} numberOfLines={1}>
+                {formatDisplayTime(timetable?.jummah)}
+              </Text>
             </View>
           )}
         </View>
 
-        {/* Sunnah & Additional Timings (Always displayed) */}
+        {/* Sunnah & Additional Timings (Admin Configurable) */}
+        {primaryMasjid?.showSunnahTimes !== false && (
         <View style={styles.extraTimesCard}>
           <View style={styles.extraTimesHeader}>
             <View style={styles.extraHeaderLeft}>
@@ -472,7 +446,7 @@ export default function PrayerTimesDetailScreen() {
                 activeOpacity={0.8}
                 accessibilityLabel="Edit Sunnah timings"
               >
-                <Ionicons name="create-outline" size={13} color="#0D7377" />
+                <Ionicons name="create-outline" size={13} color="#0F523E" />
                 <Text style={styles.editSectionBtnText}>Edit</Text>
               </TouchableOpacity>
             ) : (
@@ -495,7 +469,7 @@ export default function PrayerTimesDetailScreen() {
 
             <View style={styles.gridTimeItem}>
               <View style={styles.gridTimeIconRow}>
-                <Ionicons name="partly-sunny-outline" size={15} color="#14A3A8" />
+                <Ionicons name="partly-sunny-outline" size={15} color="#186B52" />
                 <Text style={styles.gridTimeLabel}>Ishraq (اشراق)</Text>
               </View>
               <Text style={styles.gridTimeVal}>
@@ -534,13 +508,15 @@ export default function PrayerTimesDetailScreen() {
             </View>
           </View>
         </View>
+        )}
 
-        {/* Ramadan Timings (Always displayed) */}
+        {/* Ramadan Timings (Admin Configurable) */}
+        {primaryMasjid?.showRamadanTimes !== false && (
         <View style={styles.extraTimesCard}>
           <View style={styles.extraTimesHeader}>
             <View style={styles.extraHeaderLeft}>
               <View style={styles.extraIconWrapTeal}>
-                <Ionicons name="moon" size={16} color="#0D7377" />
+                <Ionicons name="moon" size={16} color="#0F523E" />
               </View>
               <View>
                 <Text style={styles.extraTimesTitle}>Ramadan Timings</Text>
@@ -555,7 +531,7 @@ export default function PrayerTimesDetailScreen() {
                 activeOpacity={0.8}
                 accessibilityLabel="Edit Ramadan timings"
               >
-                <Ionicons name="create-outline" size={13} color="#0D7377" />
+                <Ionicons name="create-outline" size={13} color="#0F523E" />
                 <Text style={styles.editSectionBtnText}>Edit</Text>
               </TouchableOpacity>
             ) : (
@@ -567,7 +543,7 @@ export default function PrayerTimesDetailScreen() {
 
           <View style={styles.extraTimesRow}>
             <View style={styles.extraTimeCol}>
-              <Ionicons name="alarm-outline" size={18} color="#0D7377" style={{ marginBottom: 4 }} />
+              <Ionicons name="alarm-outline" size={18} color="#0F523E" style={{ marginBottom: 4 }} />
               <Text style={styles.extraTimeLabel}>Sehri Ends</Text>
               <Text style={styles.extraTimeSub}>سحری</Text>
               <Text style={styles.extraTimeVal}>
@@ -611,6 +587,7 @@ export default function PrayerTimesDetailScreen() {
             <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
           </TouchableOpacity>
         </View>
+        )}
 
         {/* Improved Masjid Admin Section & Much Better Login Button */}
         <View style={styles.adminSection}>
@@ -618,7 +595,7 @@ export default function PrayerTimesDetailScreen() {
             <View style={styles.adminManageCard}>
               <View style={styles.adminManageHeader}>
                 <View style={styles.adminBadge}>
-                  <Ionicons name="shield-checkmark" size={14} color="#0D7377" />
+                  <Ionicons name="shield-checkmark" size={14} color="#0F523E" />
                   <Text style={styles.adminBadgeText}>Masjid Administrator</Text>
                 </View>
                 <Text style={styles.adminMasjidName} numberOfLines={1}>
@@ -644,7 +621,7 @@ export default function PrayerTimesDetailScreen() {
             <View style={styles.betterLoginBox}>
               <View style={styles.betterLoginHeader}>
                 <View style={styles.betterLoginIconWrap}>
-                  <Ionicons name="shield-checkmark-outline" size={22} color="#0D7377" />
+                  <Ionicons name="shield-checkmark-outline" size={22} color="#0F523E" />
                 </View>
                 <View style={styles.betterLoginHeaderTextCol}>
                   <Text style={styles.betterLoginTitle}>Masjid Administrator?</Text>
@@ -661,11 +638,10 @@ export default function PrayerTimesDetailScreen() {
               >
                 <View style={styles.loginBtnInnerRow}>
                   <View style={styles.loginBtnIconCircle}>
-                    <Ionicons name="log-in-outline" size={18} color="#0D7377" />
+                    <Ionicons name="log-in-outline" size={18} color="#0F523E" />
                   </View>
                   <View>
-                    <Text style={styles.betterLoginBtnMainText}>Admin Login</Text>
-                    <Text style={styles.betterLoginBtnSubText}>एडमिन लॉगिन  •  لاگ ان کریں</Text>
+                    <Text style={styles.betterLoginBtnMainText}>{t("admin_login")}</Text>
                   </View>
                 </View>
 
@@ -715,7 +691,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 18,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   headerSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -736,31 +712,31 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 40,
   },
-  // Top Trilingual Report Incorrect Time Card
+  // Compact Red Report Incorrect Time Bar
   topReportCard: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFFBEB",
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    backgroundColor: "#FEF2F2",
+    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 11,
     borderWidth: 1,
-    borderColor: "#FDE68A",
-    marginBottom: 16,
-    gap: 10,
+    borderColor: "#FECACA",
+    marginBottom: 14,
+    gap: 8,
   },
   topReportLeft: {
     flexDirection: "row",
     alignItems: "center",
     flex: 1,
-    gap: 10,
+    gap: 8,
   },
   topReportIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#FEF3C7",
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: "#FEE2E2",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -773,12 +749,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   topReportTitleEn: {
-    fontFamily: "Poppins_700Bold",
-    fontSize: 13.5,
-    color: "#92400E",
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12.5,
+    color: "#B91C1C",
+    flexShrink: 1,
   },
   topReportBadge: {
-    backgroundColor: "#FEF3C7",
+    backgroundColor: "#FEE2E2",
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
@@ -786,7 +763,7 @@ const styles = StyleSheet.create({
   topReportBadgeText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 9.5,
-    color: "#B45309",
+    color: "#B91C1C",
     textTransform: "uppercase",
   },
   topReportLangRow: {
@@ -798,31 +775,31 @@ const styles = StyleSheet.create({
   },
   topReportLangHi: {
     fontFamily: "Poppins_500Medium",
-    fontSize: 11.5,
-    color: "#B45309",
+    fontSize: 11,
+    color: "#B91C1C",
   },
   topReportLangDot: {
     fontSize: 11,
-    color: "#D97706",
+    color: "#DC2626",
   },
   topReportLangUr: {
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
-    color: "#92400E",
+    color: "#B91C1C",
   },
   topReportActionPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FEF3C7",
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 10,
+    backgroundColor: "#FEE2E2",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
     gap: 2,
   },
   topReportActionText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 11.5,
-    color: "#B45309",
+    fontSize: 11,
+    color: "#B91C1C",
   },
   // Next Prayer Hero Card
   heroCountdownCard: {
@@ -901,7 +878,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   sectionMetaText: {
     fontFamily: "Poppins_400Regular",
@@ -909,37 +886,42 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   prayerListContainer: {
-    gap: 8,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 10,
     marginBottom: 16,
   },
   prayerRowCard: {
-    flexDirection: "row",
-    alignItems: "center",
+    width: "48.5%",
+    flexDirection: "column",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     backgroundColor: "#FFFFFF",
-    borderRadius: 14,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 13,
     borderWidth: 1,
-    borderColor: "#EEF3EC",
+    borderColor: Colors.border,
+    gap: 6,
   },
   prayerRowCardActive: {
-    backgroundColor: "#E0F2F1",
-    borderColor: "#80CBC4",
+    backgroundColor: Colors.primarySoft,
+    borderColor: Colors.primary,
   },
   prayerLeftWrap: {
     flexDirection: "row",
     alignItems: "center",
-    flex: 1,
+    justifyContent: "space-between",
+    width: "100%",
   },
   prayerIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F7FAF8",
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 12,
   },
   prayerIconBoxActive: {
     backgroundColor: "#FFFFFF",
@@ -947,12 +929,13 @@ const styles = StyleSheet.create({
   prayerNameRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
+    flexWrap: "wrap",
   },
   prayerNameText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 15,
-    color: "#1A2E1A",
+    fontSize: 13.5,
+    color: Colors.text,
   },
   prayerNameTextActive: {
     color: Colors.primary,
@@ -960,31 +943,32 @@ const styles = StyleSheet.create({
   },
   activeTag: {
     backgroundColor: Colors.primary,
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
   },
   activeTagText: {
     fontFamily: "Poppins_600SemiBold",
-    fontSize: 10,
+    fontSize: 9.5,
     color: "#FFFFFF",
   },
   prayerRightWrap: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
+    justifyContent: "space-between",
+    width: "100%",
   },
   prayerTimeText: {
-    fontFamily: "Poppins_500Medium",
+    fontFamily: "Poppins_700Bold",
     fontSize: 15,
-    color: "#1A2E1A",
+    color: Colors.text,
   },
   prayerTimeTextActive: {
     color: Colors.primary,
-    fontFamily: "Poppins_600SemiBold",
+    fontFamily: "Poppins_700Bold",
   },
   soundBtn: {
-    padding: 6,
+    padding: 4,
   },
   extraTimesCard: {
     backgroundColor: "#FFFFFF",
@@ -1028,7 +1012,7 @@ const styles = StyleSheet.create({
   extraTimesTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   extraTimesSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -1050,7 +1034,7 @@ const styles = StyleSheet.create({
   editSectionBtnText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11.5,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   extraHeaderBadge: {
     fontFamily: "Poppins_500Medium",
@@ -1064,7 +1048,7 @@ const styles = StyleSheet.create({
   extraHeaderBadgeText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 10.5,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   extraHeaderBadgeAmber: {
     backgroundColor: "#FEF3C7",
@@ -1095,7 +1079,7 @@ const styles = StyleSheet.create({
   extraTimeLabel: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   extraTimeSub: {
     fontFamily: "Poppins_400Regular",
@@ -1112,7 +1096,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 12,
@@ -1137,7 +1121,7 @@ const styles = StyleSheet.create({
   gridTimeItem: {
     flex: 1,
     minWidth: "45%",
-    backgroundColor: "#F7FAF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -1157,7 +1141,7 @@ const styles = StyleSheet.create({
   gridTimeVal: {
     fontFamily: "Poppins_500Medium",
     fontSize: 13.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   // Admin & Login Section Styles
   adminSection: {
@@ -1188,7 +1172,7 @@ const styles = StyleSheet.create({
   adminBadgeText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   adminMasjidName: {
     fontFamily: "Poppins_600SemiBold",
@@ -1206,7 +1190,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -1248,7 +1232,7 @@ const styles = StyleSheet.create({
   betterLoginTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 15,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   betterLoginSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -1261,7 +1245,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     borderRadius: 14,
     paddingVertical: 12,
     paddingHorizontal: 14,

@@ -43,7 +43,7 @@ export const PhoneMockupGraphic: React.FC<PhoneMockupGraphicProps> = ({
           <RadialGradient id="auraGrad" cx="50%" cy="46%" rx="48%" ry="48%">
             <Stop offset="0%" stopColor="#E2F3E9" stopOpacity="0.95" />
             <Stop offset="70%" stopColor="#EBF7F0" stopOpacity="0.55" />
-            <Stop offset="100%" stopColor="#FAFBF6" stopOpacity="0" />
+            <Stop offset="100%" stopColor="#F6F2E9" stopOpacity="0" />
           </RadialGradient>
 
           {/* Leaf Branch Green Gradient */}
@@ -249,11 +249,11 @@ export const PhoneMockupGraphic: React.FC<PhoneMockupGraphicProps> = ({
                 {/* Teardrop Pin */}
                 <Path
                   d="M 170 138 C 164 138, 160 142, 160 147 C 160 154, 170 162, 170 162 C 170 162, 180 154, 180 147 C 180 142, 176 138, 170 138 Z"
-                  fill="#0D7377"
+                  fill="#0F523E"
                 />
                 {/* White Mosque Icon Inside Pin */}
                 <Circle cx="170" cy="146" r="3.5" fill="#FFFFFF" />
-                <Path d="M 168 147 L 170 144 L 172 147 Z" fill="#0D7377" />
+                <Path d="M 168 147 L 170 144 L 172 147 Z" fill="#0F523E" />
               </G>
 
               {/* Floating Bottom Masjid Preview Card */}
@@ -277,7 +277,7 @@ export const PhoneMockupGraphic: React.FC<PhoneMockupGraphicProps> = ({
               />
 
               {/* Green Icon Box */}
-              <Rect x="110" y="198" width="30" height="32" rx="7" fill="#0D7377" />
+              <Rect x="110" y="198" width="30" height="32" rx="7" fill="#0F523E" />
               {/* Mosque Minaret graphic inside green icon box */}
               <Path
                 d="M 125 204 C 122 206, 122 210, 122 216 L 128 216 C 128 210, 128 206, 125 204 Z"
@@ -286,13 +286,13 @@ export const PhoneMockupGraphic: React.FC<PhoneMockupGraphicProps> = ({
               <Rect x="123" y="217" width="4" height="6" fill="#FFFFFF" />
 
               {/* Masjid Details Lines */}
-              <Rect x="146" y="201" width="60" height="6" rx="3" fill="#1A2E1A" />
+              <Rect x="146" y="201" width="60" height="6" rx="3" fill="#1A221E" />
               <Rect x="146" y="210" width="42" height="4" rx="2" fill="#758B79" />
               <Rect x="146" y="217" width="52" height="4" rx="2" fill="#38A169" />
 
               {/* Tiny Right Location Badge */}
               <Circle cx="225" cy="202" r="5" fill="#E8F4EC" />
-              <Circle cx="225" cy="202" r="2.5" fill="#0D7377" />
+              <Circle cx="225" cy="202" r="2.5" fill="#0F523E" />
             </G>
           )}
 
@@ -315,32 +315,32 @@ export const PhoneMockupGraphic: React.FC<PhoneMockupGraphicProps> = ({
               <Rect x="102" y="98" width="136" height="116" rx="6" fill="#FDFBF7" stroke="#E6DECE" strokeWidth="1" />
 
               {/* Surah Ornamental Header Banner */}
-              <Rect x="108" y="104" width="124" height="20" rx="4" fill="#0D7377" />
-              <Rect x="110" y="106" width="120" height="16" rx="3" stroke="#D4A843" strokeWidth="1" fill="none" />
-              <Circle cx="170" cy="114" r="5" fill="#D4A843" />
-              <Circle cx="170" cy="114" r="3" fill="#0D7377" />
+              <Rect x="108" y="104" width="124" height="20" rx="4" fill="#0F523E" />
+              <Rect x="110" y="106" width="120" height="16" rx="3" stroke="#C49B45" strokeWidth="1" fill="none" />
+              <Circle cx="170" cy="114" r="5" fill="#C49B45" />
+              <Circle cx="170" cy="114" r="3" fill="#0F523E" />
 
               {/* Bismillah line */}
-              <Rect x="135" y="128" width="70" height="6" rx="3" fill="#095456" />
+              <Rect x="135" y="128" width="70" height="6" rx="3" fill="#093A2B" />
 
               {/* Ayah text lines with Arabic ornamental end markers */}
               <Rect x="112" y="140" width="102" height="4.5" rx="2" fill="#2D3748" />
-              <Circle cx="220" cy="142" r="3" stroke="#D4A843" strokeWidth="1" fill="#FFF" />
+              <Circle cx="220" cy="142" r="3" stroke="#C49B45" strokeWidth="1" fill="#FFF" />
 
               <Rect x="112" y="150" width="116" height="4.5" rx="2" fill="#2D3748" />
               <Rect x="112" y="160" width="90" height="4.5" rx="2" fill="#2D3748" />
-              <Circle cx="208" cy="162" r="3" stroke="#D4A843" strokeWidth="1" fill="#FFF" />
+              <Circle cx="208" cy="162" r="3" stroke="#C49B45" strokeWidth="1" fill="#FFF" />
 
               <Rect x="112" y="170" width="116" height="4.5" rx="2" fill="#2D3748" />
               <Rect x="112" y="180" width="75" height="4.5" rx="2" fill="#2D3748" />
-              <Circle cx="193" cy="182" r="3" stroke="#D4A843" strokeWidth="1" fill="#FFF" />
+              <Circle cx="193" cy="182" r="3" stroke="#C49B45" strokeWidth="1" fill="#FFF" />
 
               {/* Bottom Audio Player Bar */}
-              <Rect x="102" y="218" width="136" height="26" rx="8" fill="#FFFFFF" stroke="#E2E8DA" strokeWidth="1" />
-              <Circle cx="118" cy="231" r="7" fill="#0D7377" />
+              <Rect x="102" y="218" width="136" height="26" rx="8" fill="#FFFFFF" stroke="#E6E0D3" strokeWidth="1" />
+              <Circle cx="118" cy="231" r="7" fill="#0F523E" />
               <Path d="M 117 228 L 121 231 L 117 234 Z" fill="#FFFFFF" />
-              <Rect x="132" y="228" width="60" height="4" rx="2" fill="#1A2E1A" />
-              <Rect x="132" y="234" width="40" height="3" rx="1.5" fill="#8A998A" />
+              <Rect x="132" y="228" width="60" height="4" rx="2" fill="#1A221E" />
+              <Rect x="132" y="234" width="40" height="3" rx="1.5" fill="#8C8F85" />
             </G>
           )}
 
@@ -354,8 +354,8 @@ export const PhoneMockupGraphic: React.FC<PhoneMockupGraphicProps> = ({
               <Rect x="115" y="75" width="55" height="8" rx="4" fill="#FFFFFF" opacity="0.9" />
 
               {/* Active Prayer Card (Hero) */}
-              <Rect x="103" y="98" width="134" height="46" rx="8" fill="#0D7377" />
-              <Circle cx="120" cy="121" r="10" fill="#14A3A8" />
+              <Rect x="103" y="98" width="134" height="46" rx="8" fill="#0F523E" />
+              <Circle cx="120" cy="121" r="10" fill="#186B52" />
               {/* Sun/clock icon */}
               <Circle cx="120" cy="121" r="5" stroke="#FFFFFF" strokeWidth="1.5" fill="none" />
               <Path d="M 120 118 L 120 121 L 122 122" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
@@ -367,32 +367,32 @@ export const PhoneMockupGraphic: React.FC<PhoneMockupGraphicProps> = ({
               {/* Fajr */}
               <Rect x="103" y="148" width="134" height="17" rx="4" fill="#FFFFFF" />
               <Rect x="110" y="154" width="28" height="5" rx="2" fill="#4A5568" />
-              <Rect x="175" y="154" width="30" height="5" rx="2" fill="#1A2E1A" />
-              <Circle cx="225" cy="156.5" r="3.5" fill="#E2E8DA" />
+              <Rect x="175" y="154" width="30" height="5" rx="2" fill="#1A221E" />
+              <Circle cx="225" cy="156.5" r="3.5" fill="#E6E0D3" />
 
               {/* Dhuhr */}
               <Rect x="103" y="167" width="134" height="17" rx="4" fill="#FFFFFF" />
               <Rect x="110" y="173" width="30" height="5" rx="2" fill="#4A5568" />
-              <Rect x="175" y="173" width="30" height="5" rx="2" fill="#1A2E1A" />
-              <Circle cx="225" cy="175.5" r="3.5" fill="#E2E8DA" />
+              <Rect x="175" y="173" width="30" height="5" rx="2" fill="#1A221E" />
+              <Circle cx="225" cy="175.5" r="3.5" fill="#E6E0D3" />
 
               {/* Asr (Active Highlight) */}
-              <Rect x="103" y="186" width="134" height="17" rx="4" fill="#F0F9F6" stroke="#0D7377" strokeWidth="1" />
-              <Rect x="110" y="192" width="24" height="5" rx="2" fill="#0D7377" />
-              <Rect x="175" y="192" width="30" height="5" rx="2" fill="#0D7377" />
-              <Circle cx="225" cy="194.5" r="3.5" fill="#0D7377" />
+              <Rect x="103" y="186" width="134" height="17" rx="4" fill="#F0F9F6" stroke="#0F523E" strokeWidth="1" />
+              <Rect x="110" y="192" width="24" height="5" rx="2" fill="#0F523E" />
+              <Rect x="175" y="192" width="30" height="5" rx="2" fill="#0F523E" />
+              <Circle cx="225" cy="194.5" r="3.5" fill="#0F523E" />
 
               {/* Maghrib */}
               <Rect x="103" y="205" width="134" height="17" rx="4" fill="#FFFFFF" />
               <Rect x="110" y="211" width="36" height="5" rx="2" fill="#4A5568" />
-              <Rect x="175" y="211" width="30" height="5" rx="2" fill="#1A2E1A" />
-              <Circle cx="225" cy="213.5" r="3.5" fill="#E2E8DA" />
+              <Rect x="175" y="211" width="30" height="5" rx="2" fill="#1A221E" />
+              <Circle cx="225" cy="213.5" r="3.5" fill="#E6E0D3" />
 
               {/* Isha */}
               <Rect x="103" y="224" width="134" height="17" rx="4" fill="#FFFFFF" />
               <Rect x="110" y="230" width="26" height="5" rx="2" fill="#4A5568" />
-              <Rect x="175" y="230" width="30" height="5" rx="2" fill="#1A2E1A" />
-              <Circle cx="225" cy="232.5" r="3.5" fill="#E2E8DA" />
+              <Rect x="175" y="230" width="30" height="5" rx="2" fill="#1A221E" />
+              <Circle cx="225" cy="232.5" r="3.5" fill="#E6E0D3" />
             </G>
           )}
 

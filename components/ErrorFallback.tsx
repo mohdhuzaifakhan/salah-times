@@ -28,12 +28,12 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
   const [resetting, setResetting] = useState(false);
 
   const theme = {
-    background: isDark ? "#121212" : "#FAFBF6",
+    background: isDark ? "#121212" : "#F6F2E9",
     cardBackground: isDark ? "#1E1E1E" : "#FFFFFF",
-    text: isDark ? "#FFFFFF" : "#1A2E1A",
+    text: isDark ? "#FFFFFF" : "#1A221E",
     textSecondary: isDark ? "rgba(255, 255, 255, 0.7)" : "#5A6E5A",
     primary: "#1E4620",
-    accent: "#D4A843",
+    accent: "#C49B45",
     buttonText: "#FFFFFF",
   };
 
@@ -131,12 +131,12 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
             style={({ pressed }) => [
               styles.outlineButton,
               {
-                borderColor: '#D4A843',
+                borderColor: '#C49B45',
                 opacity: (pressed || resetting) ? 0.8 : 1,
               },
             ]}
           >
-            <Text style={[styles.outlineButtonText, { color: '#D4A843' }]}>
+            <Text style={[styles.outlineButtonText, { color: '#C49B45' }]}>
               {resetting ? "Resetting..." : "Reset App Cache"}
             </Text>
           </Pressable>

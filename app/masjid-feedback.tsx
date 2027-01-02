@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   headerTimetableBtn: {
     padding: 6,
     borderRadius: 8,
-    backgroundColor: "rgba(13, 115, 119, 0.08)",
+    backgroundColor: "rgba(15, 82, 62, 0.08)",
   },
   typeBadgeContainer: {
     flexDirection: "row",
@@ -366,12 +366,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(13, 115, 119, 0.08)",
+    backgroundColor: "rgba(15, 82, 62, 0.08)",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "rgba(13, 115, 119, 0.18)",
+    borderColor: "rgba(15, 82, 62, 0.18)",
   },
   editTimetableBtnText: {
     fontFamily: "Poppins_600SemiBold",
@@ -456,12 +456,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   contactSection: {
-    backgroundColor: "rgba(13, 115, 119, 0.04)",
+    backgroundColor: "rgba(15, 82, 62, 0.04)",
     padding: 10,
     borderRadius: 10,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "rgba(13, 115, 119, 0.08)",
+    borderColor: "rgba(15, 82, 62, 0.08)",
   },
   phoneLabelRow: {
     flexDirection: "row",

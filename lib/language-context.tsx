@@ -20,12 +20,17 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const loadLang = async () => {
     const saved = await AsyncStorage.getItem('app_language');
-    if (saved) setLang(saved as Language);
+    if (saved === 'en' || saved === 'ur') {
+      setLang(saved);
+    } else {
+      setLang('en');
+    }
   };
 
   const setLanguage = async (lang: Language) => {
-    setLang(lang);
-    await AsyncStorage.setItem('app_language', lang);
+    const safeLang: Language = lang === 'ur' ? 'ur' : 'en';
+    setLang(safeLang);
+    await AsyncStorage.setItem('app_language', safeLang);
   };
 
   const t = (key: keyof typeof translations['en']): string => {

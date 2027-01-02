@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   unreadCard: {
     borderLeftWidth: 4,
     borderLeftColor: Colors.primary,
-    backgroundColor: "rgba(13, 115, 119, 0.02)",
+    backgroundColor: "rgba(15, 82, 62, 0.02)",
   },
   cardHeader: {
     flexDirection: "row",

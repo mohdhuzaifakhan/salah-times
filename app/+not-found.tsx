@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "Poppins_700Bold",
     fontSize: 20,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   link: {
     marginTop: 15,
@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontFamily: "Poppins_500Medium",
     fontSize: 14,
-    color: "#0D7377",
+    color: "#0F523E",
   },
 });

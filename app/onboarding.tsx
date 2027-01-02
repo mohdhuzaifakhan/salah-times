@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   skipText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 15,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   carouselContainer: {
     flex: 1,
@@ -248,18 +248,18 @@ const styles = StyleSheet.create({
     width: 285,
     height: 285,
     borderRadius: 142.5,
-    backgroundColor: "rgba(13, 115, 119, 0.035)",
+    backgroundColor: "rgba(15, 82, 62, 0.035)",
     borderWidth: 1,
-    borderColor: "rgba(13, 115, 119, 0.07)",
+    borderColor: "rgba(15, 82, 62, 0.07)",
   },
   ambientHaloInner: {
     position: "absolute",
     width: 260,
     height: 260,
     borderRadius: 130,
-    backgroundColor: "rgba(13, 115, 119, 0.06)",
+    backgroundColor: "rgba(15, 82, 62, 0.06)",
     borderWidth: 1,
-    borderColor: "rgba(13, 115, 119, 0.12)",
+    borderColor: "rgba(15, 82, 62, 0.12)",
   },
   imageCardContainer: {
     width: 240,
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     borderRadius: 120,
     borderWidth: 1.5,
-    borderColor: "rgba(13, 115, 119, 0.16)",
+    borderColor: "rgba(15, 82, 62, 0.16)",
   },
   textArea: {
     width: "100%",

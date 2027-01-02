@@ -21,6 +21,8 @@ import Colors from "@/constants/colors";
 import { showCustomAlert } from "@/lib/custom-alert";
 import { useLocation } from "@/lib/location-context";
 import { usePrimaryMasjid } from "@/lib/primary-masjid-context";
+import { useLanguage } from "@/lib/language-context";
+import { useAuth } from "@/lib/auth-context";
 import {
   CURRENT_VERSION,
   fetchAppUpdateConfig,
@@ -42,7 +44,24 @@ type ActivitySubFilter = "all" | "tasbih" | "quran" | "duas" | "fasting";
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { selectedCity, selectedState, openLocationModal } = useLocation();
-  const { primaryMasjid } = usePrimaryMasjid();
+  const { primaryMasjid, openSelectModal } = usePrimaryMasjid();
+  const { language, setLanguage, t } = useLanguage();
+  const { admin, logout } = useAuth();
+
+  const handleAdminLogout = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    showCustomAlert(t("logout"), "Are you sure you want to logout?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: t("logout"),
+        style: "destructive",
+        onPress: () => {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          void logout();
+        },
+      },
+    ]);
+  };
 
   // Active top tab
   const [activeTab, setActiveTab] = useState<SettingsTab>("activity");
@@ -184,7 +203,7 @@ export default function SettingsScreen() {
           <Ionicons name="chevron-back" size={24} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>
-          {activeTab === "activity" ? "Activity & Analytics" : "Settings"}
+          {activeTab === "activity" ? "Activity & Analytics" : t("settings")}
         </Text>
         <View style={{ width: 36 }} />
       </View>
@@ -204,7 +223,7 @@ export default function SettingsScreen() {
           <Ionicons
             name="analytics-outline"
             size={16}
-            color={activeTab === "activity" ? "#FFFFFF" : Colors.textSecondary}
+            color={activeTab === "activity" ? Colors.primary : Colors.textSecondary}
             style={{ marginRight: 6 }}
           />
           <Text
@@ -213,7 +232,7 @@ export default function SettingsScreen() {
               activeTab === "activity" && styles.tabSwitchTextActive,
             ]}
           >
-            Monthly Activity
+            {t("monthly_activity")}
           </Text>
         </TouchableOpacity>
 
@@ -230,7 +249,7 @@ export default function SettingsScreen() {
           <Ionicons
             name="settings-outline"
             size={16}
-            color={activeTab === "settings" ? "#FFFFFF" : Colors.textSecondary}
+            color={activeTab === "settings" ? Colors.primary : Colors.textSecondary}
             style={{ marginRight: 6 }}
           />
           <Text
@@ -239,7 +258,7 @@ export default function SettingsScreen() {
               activeTab === "settings" && styles.tabSwitchTextActive,
             ]}
           >
-            App Settings
+            {t("app_settings")}
           </Text>
         </TouchableOpacity>
       </View>
@@ -273,8 +292,7 @@ export default function SettingsScreen() {
                   style={styles.thisMonthPill}
                   onPress={handleGoToThisMonth}
                 >
-                  <Ionicons name="calendar-outline" size={13} color={Colors.primary} style={{ marginRight: 4 }} />
-                  <Text style={styles.thisMonthPillText}>This Month</Text>
+                  <Text style={styles.thisMonthPillText}>Today</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -282,348 +300,161 @@ export default function SettingsScreen() {
             {isLoadingActivity ? (
               <View style={styles.loadingWrap}>
                 <ActivityIndicator size="small" color={Colors.primary} />
-                <Text style={styles.loadingText}>Loading your cached activity...</Text>
+                <Text style={styles.loadingText}>Loading your summary...</Text>
               </View>
             ) : activity ? (
               <>
-                {/* 4 Overview Scorecards Grid */}
+                {/* 4 Simple Quick-Tap Summary Cards */}
                 <View style={styles.scorecardsGrid}>
-                  {/* Card 1: Tasbih / Dhikr */}
                   <TouchableOpacity
-                    style={[
-                      styles.scorecardItem,
-                      activitySubFilter === "tasbih" && styles.scorecardItemActive,
-                    ]}
+                    style={styles.scorecardItem}
                     activeOpacity={0.8}
                     onPress={() => {
-                      void Haptics.selectionAsync();
-                      setActivitySubFilter(activitySubFilter === "tasbih" ? "all" : "tasbih");
+                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push("/tasbih");
                     }}
                   >
-                    <View style={[styles.scorecardIconWrap, { backgroundColor: "#EAF4F4" }]}>
-                      <Ionicons name="finger-print" size={20} color={Colors.primary} />
+                    <View style={[styles.scorecardIconWrap, { backgroundColor: Colors.primarySoft }]}>
+                      <Ionicons name="finger-print" size={19} color={Colors.primary} />
                     </View>
                     <Text style={styles.scorecardNumber}>
                       {(activity.tasbih?.monthTotal || 0).toLocaleString()}
                     </Text>
-                    <Text style={styles.scorecardLabel}>Month's Dhikr</Text>
+                    <Text style={styles.scorecardLabel}>Tasbih</Text>
+                    <Text style={styles.scorecardSub}>Tap to open</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.scorecardItem}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push("/(tabs)/quran");
+                    }}
+                  >
+                    <View style={[styles.scorecardIconWrap, { backgroundColor: Colors.primarySoft }]}>
+                      <Ionicons name="book-outline" size={19} color={Colors.primary} />
+                    </View>
+                    <Text style={styles.scorecardNumber}>
+                      {activity.quran.completionPercentage}%
+                    </Text>
+                    <Text style={styles.scorecardLabel}>Quran</Text>
                     <Text style={styles.scorecardSub}>
-                      {(activity.tasbih?.totalLifetime || 0).toLocaleString()} lifetime
+                      Page {activity.quran.lastReadPage || 1} of 604
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Card 2: Quran Reading */}
                   <TouchableOpacity
-                    style={[
-                      styles.scorecardItem,
-                      activitySubFilter === "quran" && styles.scorecardItemActive,
-                    ]}
+                    style={styles.scorecardItem}
                     activeOpacity={0.8}
                     onPress={() => {
-                      void Haptics.selectionAsync();
-                      setActivitySubFilter(activitySubFilter === "quran" ? "all" : "quran");
+                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push("/duas");
                     }}
                   >
-                    <View style={[styles.scorecardIconWrap, { backgroundColor: "#ECFDF5" }]}>
-                      <Ionicons name="book" size={20} color="#059669" />
+                    <View style={[styles.scorecardIconWrap, { backgroundColor: Colors.primarySoft }]}>
+                      <Ionicons name="heart-outline" size={19} color={Colors.primary} />
                     </View>
-                    <Text style={[styles.scorecardNumber, { color: "#059669" }]}>
-                      {activity.quran.lastReadPage ? `P. ${activity.quran.lastReadPage}` : "P. 1"}
-                    </Text>
-                    <Text style={styles.scorecardLabel}>Quran Progress</Text>
-                    <Text style={styles.scorecardSub}>
-                      {activity.quran.completionPercentage}% • {activity.quran.monthPagesRead} p. read
-                    </Text>
-                  </TouchableOpacity>
-
-                  {/* Card 3: Duas & Azkar */}
-                  <TouchableOpacity
-                    style={[
-                      styles.scorecardItem,
-                      activitySubFilter === "duas" && styles.scorecardItemActive,
-                    ]}
-                    activeOpacity={0.8}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      setActivitySubFilter(activitySubFilter === "duas" ? "all" : "duas");
-                    }}
-                  >
-                    <View style={[styles.scorecardIconWrap, { backgroundColor: "#FFF1F2" }]}>
-                      <Ionicons name="heart" size={20} color="#E11D48" />
-                    </View>
-                    <Text style={[styles.scorecardNumber, { color: "#E11D48" }]}>
+                    <Text style={styles.scorecardNumber}>
                       {activity.duas.monthRecitations > 0
                         ? activity.duas.monthRecitations
                         : activity.duas.totalSaved}
                     </Text>
-                    <Text style={styles.scorecardLabel}>
-                      {activity.duas.monthRecitations > 0 ? "Duas Recited" : "Saved Duas"}
-                    </Text>
+                    <Text style={styles.scorecardLabel}>Duas</Text>
                     <Text style={styles.scorecardSub}>
-                      {activity.duas.monthRecitations > 0
-                        ? `${activity.duas.totalSaved} bookmarked`
-                        : "Bookmarked in cache"}
+                      {activity.duas.totalSaved} saved
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Card 4: Fasting Tracker */}
                   <TouchableOpacity
-                    style={[
-                      styles.scorecardItem,
-                      activitySubFilter === "fasting" && styles.scorecardItemActive,
-                    ]}
+                    style={styles.scorecardItem}
                     activeOpacity={0.8}
                     onPress={() => {
-                      void Haptics.selectionAsync();
-                      setActivitySubFilter(activitySubFilter === "fasting" ? "all" : "fasting");
+                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push("/fasting");
                     }}
                   >
-                    <View style={[styles.scorecardIconWrap, { backgroundColor: "#FFFBEB" }]}>
-                      <Ionicons name="moon" size={20} color="#D97706" />
+                    <View style={[styles.scorecardIconWrap, { backgroundColor: Colors.primarySoft }]}>
+                      <Ionicons name="moon-outline" size={19} color={Colors.primary} />
                     </View>
-                    <Text style={[styles.scorecardNumber, { color: "#D97706" }]}>
+                    <Text style={styles.scorecardNumber}>
                       {activity.fasting.monthFastsCount}
                     </Text>
-                    <Text style={styles.scorecardLabel}>Fasts Logged</Text>
+                    <Text style={styles.scorecardLabel}>Fasts</Text>
                     <Text style={styles.scorecardSub}>
                       {activity.fasting.currentStreak > 0
-                        ? `${activity.fasting.currentStreak}d streak`
-                        : `${activity.fasting.totalLifetimeFasts} lifetime`}
+                        ? `${activity.fasting.currentStreak} day streak`
+                        : "Kept this month"}
                     </Text>
                   </TouchableOpacity>
                 </View>
 
-                {/* Sub-Filter Chips */}
-                <View style={styles.subFilterRow}>
-                  {[
-                    { id: "all", label: "All Activity" },
-                    { id: "tasbih", label: "Tasbih" },
-                    { id: "quran", label: "Quran" },
-                    { id: "duas", label: "Duas" },
-                    { id: "fasting", label: "Fasting & Deeds" },
-                  ].map((chip) => (
-                    <TouchableOpacity
-                      key={chip.id}
-                      style={[
-                        styles.subFilterChip,
-                        activitySubFilter === chip.id && styles.subFilterChipActive,
-                      ]}
-                      onPress={() => {
-                        void Haptics.selectionAsync();
-                        setActivitySubFilter(chip.id as ActivitySubFilter);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.subFilterChipText,
-                          activitySubFilter === chip.id && styles.subFilterChipTextActive,
-                        ]}
-                      >
-                        {chip.label}
+                {/* Single Clean Summary Card */}
+                <Text style={styles.sectionHeaderLabel}>MONTH SUMMARY</Text>
+                <View style={styles.settingsListCard}>
+                  <View style={styles.summaryProgressRow}>
+                    <View style={styles.summaryProgressTop}>
+                      <Text style={styles.rowTitle}>Quran Progress</Text>
+                      <Text style={styles.summaryValueText}>
+                        {activity.quran.monthPagesRead} pages this month
                       </Text>
-                    </TouchableOpacity>
-                  ))}
+                    </View>
+                    <View style={styles.dhikrProgressBarBg}>
+                      <View
+                        style={[
+                          styles.dhikrProgressBarFill,
+                          { width: `${Math.min(100, activity.quran.completionPercentage)}%` },
+                        ]}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.settingRow}>
+                    <View style={styles.iconCircle}>
+                      <Ionicons name="sparkles-outline" size={18} color={Colors.primary} />
+                    </View>
+                    <View style={styles.rowTextCol}>
+                      <Text style={styles.rowTitle}>Daily Amal</Text>
+                      <Text style={styles.rowSubtitle}>
+                        {activity.amal.todayCompletedCount} of 14 completed today
+                      </Text>
+                    </View>
+                    <View style={styles.valuePill}>
+                      <Text style={styles.valuePillText}>
+                        {activity.amal.monthlyEstimatedCompletions} total
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
+                    <View style={styles.iconCircle}>
+                      <Ionicons name="repeat-outline" size={18} color={Colors.primary} />
+                    </View>
+                    <View style={styles.rowTextCol}>
+                      <Text style={styles.rowTitle}>Lifetime Dhikr</Text>
+                      <Text style={styles.rowSubtitle}>All Tasbih counts combined</Text>
+                    </View>
+                    <View style={styles.valuePill}>
+                      <Text style={styles.valuePillText}>
+                        {(activity.tasbih?.totalLifetime || 0).toLocaleString()}
+                      </Text>
+                    </View>
+                  </View>
                 </View>
 
-                {/* SECTION 1: TASBIH DETAILED BREAKDOWN */}
-                {(activitySubFilter === "all" || activitySubFilter === "tasbih") && (
-                  <View style={styles.detailCard}>
-                    <View style={styles.detailCardHeader}>
-                      <View style={styles.detailCardIconTeal}>
-                        <Ionicons name="finger-print-outline" size={18} color={Colors.primary} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.detailCardTitle}>Tasbih & Dhikr Activity</Text>
-                        <Text style={styles.detailCardSubtitle}>
-                          This Month: {(activity.tasbih?.monthTotal || 0).toLocaleString()} • Lifetime: {(activity.tasbih?.totalLifetime || 0).toLocaleString()}
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.openFeatureBtn}
-                        onPress={() => router.push("/tasbih")}
-                      >
-                        <Text style={styles.openFeatureBtnText}>Open</Text>
-                        <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
-                      </TouchableOpacity>
-                    </View>
-
-                    {!activity.tasbih?.dhikrBreakdown || activity.tasbih.dhikrBreakdown.length === 0 ? (
-                      <View style={styles.emptyActivitySubBox}>
-                        <Text style={styles.emptyActivitySubText}>
-                          No individual dhikr counts recorded yet. Tap "Open" to start reciting!
-                        </Text>
-                      </View>
-                    ) : (
-                      <View style={styles.dhikrBreakdownList}>
-                        {(activity.tasbih?.dhikrBreakdown || []).slice(0, 5).map((item) => {
-                          const maxC = activity.tasbih?.dhikrBreakdown?.[0]?.count || 1;
-                          const pct = Math.min(100, Math.round((item.count / maxC) * 100));
-
-                          return (
-                            <View key={item.id} style={styles.dhikrBreakdownRow}>
-                              <View style={styles.dhikrRowInfo}>
-                                <Text style={styles.dhikrRowTitle}>{item.title}</Text>
-                                <Text style={styles.dhikrRowCount}>{item.count.toLocaleString()} times</Text>
-                              </View>
-                              <View style={styles.dhikrProgressBarBg}>
-                                <View style={[styles.dhikrProgressBarFill, { width: `${pct}%` }]} />
-                              </View>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    )}
-                  </View>
-                )}
-
-                {/* SECTION 2: QURAN READING PROGRESS */}
-                {(activitySubFilter === "all" || activitySubFilter === "quran") && (
-                  <View style={styles.detailCard}>
-                    <View style={styles.detailCardHeader}>
-                      <View style={[styles.detailCardIconTeal, { backgroundColor: "#ECFDF5" }]}>
-                        <Ionicons name="book-outline" size={18} color="#059669" />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.detailCardTitle}>Quran Reading Progress</Text>
-                        <Text style={styles.detailCardSubtitle}>
-                          Page {activity.quran.lastReadPage || 1} of 604 ({activity.quran.completionPercentage}% Complete)
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.openFeatureBtn}
-                        onPress={() => router.push("/(tabs)/quran")}
-                      >
-                        <Text style={styles.openFeatureBtnText}>Read</Text>
-                        <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
-                      </TouchableOpacity>
-                    </View>
-
-                    {/* Progress Bar */}
-                    <View style={styles.quranProgressBox}>
-                      <View style={styles.quranProgressBarBg}>
-                        <View
-                          style={[
-                            styles.quranProgressBarFill,
-                            { width: `${activity.quran.completionPercentage}%` },
-                          ]}
-                        />
-                      </View>
-                      <View style={styles.quranProgressStatsRow}>
-                        <Text style={styles.quranProgressStatText}>
-                          {activity.quran.monthPagesRead} pages read this month
-                        </Text>
-                        <Text style={styles.quranProgressStatText}>
-                          {activity.quran.totalBookmarks} Ayat • {activity.quran.pageBookmarksCount} Page Marks
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                )}
-
-                {/* SECTION 3: DUAS & AZKAR */}
-                {(activitySubFilter === "all" || activitySubFilter === "duas") && (
-                  <View style={styles.detailCard}>
-                    <View style={styles.detailCardHeader}>
-                      <View style={[styles.detailCardIconTeal, { backgroundColor: "#FFF1F2" }]}>
-                        <Ionicons name="heart-outline" size={18} color="#E11D48" />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.detailCardTitle}>Duas & Supplications</Text>
-                        <Text style={styles.detailCardSubtitle}>
-                          {activity.duas.monthRecitations} Recited this Month • {activity.duas.totalSaved} Bookmarked
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.openFeatureBtn}
-                        onPress={() => router.push("/duas")}
-                      >
-                        <Text style={styles.openFeatureBtnText}>Browse</Text>
-                        <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
-                      </TouchableOpacity>
-                    </View>
-
-                    {activity.duas.savedDuas.length === 0 ? (
-                      <View style={styles.emptyActivitySubBox}>
-                        <Text style={styles.emptyActivitySubText}>
-                          Tap the heart icon on any Dua in the Duas screen to save it here for quick daily recitation.
-                        </Text>
-                      </View>
-                    ) : (
-                      <View style={styles.savedDuasMiniList}>
-                        {activity.duas.savedDuas.slice(0, 4).map((d) => (
-                          <View key={d.id} style={styles.savedDuaMiniItem}>
-                            <Ionicons name="bookmark" size={14} color={Colors.primary} style={{ marginRight: 8 }} />
-                            <Text style={styles.savedDuaMiniTitle} numberOfLines={1}>
-                              {d.title}
-                            </Text>
-                            <Text style={styles.savedDuaMiniCategory}>{d.category}</Text>
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                )}
-
-                {/* SECTION 4: FASTING & SPIRITUAL DEEDS */}
-                {(activitySubFilter === "all" || activitySubFilter === "fasting") && (
-                  <View style={styles.detailCard}>
-                    <View style={styles.detailCardHeader}>
-                      <View style={[styles.detailCardIconTeal, { backgroundColor: "#FFFBEB" }]}>
-                        <Ionicons name="moon-outline" size={18} color="#D97706" />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.detailCardTitle}>Fasting & Daily Amal</Text>
-                        <Text style={styles.detailCardSubtitle}>
-                          {activity.fasting.monthFastsCount} Fasts Kept this Month
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={styles.openFeatureBtn}
-                        onPress={() => router.push("/fasting")}
-                      >
-                        <Text style={styles.openFeatureBtnText}>View Hub</Text>
-                        <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
-                      </TouchableOpacity>
-                    </View>
-
-                    <View style={styles.fastingStatsMiniRow}>
-                      <View style={styles.fastingStatMiniBox}>
-                        <Text style={styles.fastingStatMiniNum}>{activity.fasting.monthFastsCount}</Text>
-                        <Text style={styles.fastingStatMiniLabel}>Month Fasts</Text>
-                      </View>
-                      <View style={styles.fastingStatMiniBox}>
-                        <Text style={styles.fastingStatMiniNum}>{activity.fasting.currentStreak} d</Text>
-                        <Text style={styles.fastingStatMiniLabel}>Streak</Text>
-                      </View>
-                      <View style={styles.fastingStatMiniBox}>
-                        <Text style={styles.fastingStatMiniNum}>{activity.amal.todayCompletedCount} / 14</Text>
-                        <Text style={styles.fastingStatMiniLabel}>Today's Amal</Text>
-                      </View>
-                      <View style={styles.fastingStatMiniBox}>
-                        <Text style={styles.fastingStatMiniNum}>{activity.amal.monthlyEstimatedCompletions}</Text>
-                        <Text style={styles.fastingStatMiniLabel}>Month Deeds</Text>
-                      </View>
-                    </View>
-                  </View>
-                )}
-
-                {/* Share Spiritual Summary Button */}
+                {/* Share Summary Button */}
                 <TouchableOpacity
                   style={styles.shareSummaryBtn}
                   activeOpacity={0.85}
                   onPress={handleShareSummary}
                 >
                   <Ionicons name="share-social-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-                  <Text style={styles.shareSummaryBtnText}>Share My Monthly Spiritual Summary</Text>
+                  <Text style={styles.shareSummaryBtnText}>Share Monthly Summary</Text>
                 </TouchableOpacity>
 
-                {/* Local Privacy Note */}
-                <View style={styles.privacyNoticeBox}>
-                  <Ionicons name="shield-checkmark" size={15} color={Colors.primary} style={{ marginRight: 6 }} />
-                  <Text style={styles.privacyNoticeText}>
-                    All your spiritual metrics and logs are stored privately in your device's local memory.
-                  </Text>
-                </View>
+                <Text style={styles.versionFooter}>
+                  Saved privately on your phone.
+                </Text>
               </>
             ) : null}
           </>
@@ -631,131 +462,258 @@ export default function SettingsScreen() {
           /* ============================================================== */
           /*                       APP SETTINGS TAB                         */
           /* ============================================================== */
-          <View style={styles.settingsListCard}>
-            {/* 1. Location */}
+          <>
+            {/* Hero Jamaat / Primary Masjid Banner (Matches Reference Style) */}
             <TouchableOpacity
-              style={styles.settingRow}
+              style={styles.heroBannerCard}
+              activeOpacity={0.9}
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                openLocationModal();
+                openSelectModal();
               }}
             >
-              <View style={styles.iconCircle}>
-                <Ionicons name="location-outline" size={20} color={Colors.primary} />
+              <View style={styles.heroBannerIconWrap}>
+                <Ionicons name="business-outline" size={22} color={Colors.accentLight} />
               </View>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Location</Text>
-                <Text style={styles.rowSubtitle}>{locationSub}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-
-            {/* 2. Notifications & Alarms */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setAlarmModalVisible(true);
-              }}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="notifications-outline" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Notifications & Alarms</Text>
-                <Text style={styles.rowSubtitle}>Azan, Reminders, Updates</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-
-            {/* 3. Download for Offline Use */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              onPress={handleOfflineDownload}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="cloud-download-outline" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Download for Offline Use</Text>
-                <Text style={styles.rowSubtitle}>Quran, Duas, Prayer Times</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-
-            {/* 4. Privacy & Data */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              onPress={handlePrivacyData}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="shield-checkmark-outline" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Privacy & Data</Text>
-                <Text style={styles.rowSubtitle}>100% on-device local storage</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-
-            {/* Check for Updates */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              onPress={handleCheckForUpdates}
-              disabled={checkingUpdate}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="cloud-download-outline" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Check for Updates</Text>
-                <Text style={styles.rowSubtitle}>
-                  {checkingUpdate ? "Checking latest version..." : `Current: v${CURRENT_VERSION}`}
+              <View style={styles.heroBannerTextCol}>
+                <Text style={styles.heroBannerKicker}>{t("my_jamaat_times")}</Text>
+                <Text style={styles.heroBannerTitle} numberOfLines={1}>
+                  {primaryMasjid?.name || t("not_set_yet")}
                 </Text>
               </View>
-              {checkingUpdate ? (
-                <ActivityIndicator size="small" color={Colors.primary} />
-              ) : (
-                <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-              )}
+              <View style={styles.heroBannerEditRow}>
+                <View style={styles.heroBannerEditPill}>
+                  <Text style={styles.heroBannerEditText}>
+                    {primaryMasjid ? t("change") : t("edit")}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.85)" />
+              </View>
             </TouchableOpacity>
 
-            {/* 5. About App */}
-            <TouchableOpacity
-              style={styles.settingRow}
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setAboutModalVisible(true);
-              }}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="information-circle-outline" size={20} color={Colors.primary} />
+            {/* Section: Preferences */}
+            <Text style={styles.sectionHeaderLabel}>{t("preferences")}</Text>
+            <View style={styles.settingsListCard}>
+              {/* 0. Language Selector (Single App-Wide Option: English / Urdu) */}
+              <View style={styles.settingRowColumn}>
+                <View style={styles.settingRowInnerTop}>
+                  <View style={styles.iconCircle}>
+                    <Ionicons name="globe-outline" size={19} color={Colors.primary} />
+                  </View>
+                  <View style={styles.rowTextCol}>
+                    <Text style={styles.rowTitle}>{t("language")}</Text>
+                    <Text style={styles.rowSubtitle}>{t("app_language_desc")}</Text>
+                  </View>
+                </View>
+                <View style={styles.langSegmentTrack}>
+                  <TouchableOpacity
+                    style={[
+                      styles.langSegmentBtn,
+                      language === "en" && styles.langSegmentBtnActive,
+                    ]}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      void setLanguage("en");
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.langSegmentText,
+                        language === "en" && styles.langSegmentTextActive,
+                      ]}
+                    >
+                      English
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.langSegmentBtn,
+                      language === "ur" && styles.langSegmentBtnActive,
+                    ]}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      void setLanguage("ur");
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.langSegmentText,
+                        language === "ur" && styles.langSegmentTextActive,
+                      ]}
+                    >
+                      اردو (Urdu)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>About App</Text>
-                <Text style={styles.rowSubtitle}>Version {CURRENT_VERSION}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-            </TouchableOpacity>
 
-            {/* 6. Onboarding Walkthrough */}
-            <TouchableOpacity
-              style={[styles.settingRow, { borderBottomWidth: 0 }]}
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push("/onboarding");
-              }}
-            >
-              <View style={styles.iconCircle}>
-                <Ionicons name="sparkles-outline" size={20} color={Colors.primary} />
-              </View>
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>App Onboarding Tour</Text>
-                <Text style={styles.rowSubtitle}>Replay Welcome & Feature Walkthrough</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          </View>
+              {/* 1. Location */}
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  openLocationModal();
+                }}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="location-outline" size={19} color={Colors.primary} />
+                </View>
+                <View style={styles.rowTextCol}>
+                  <Text style={styles.rowTitle}>{t("location")}</Text>
+                  <Text style={styles.rowSubtitle}>{t("times_and_masjids_near_you")}</Text>
+                </View>
+                <View style={styles.valuePill}>
+                  <Text style={styles.valuePillText} numberOfLines={1}>
+                    {locationSub}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+              </TouchableOpacity>
+
+              {/* 2. Notifications & Alarms */}
+              <TouchableOpacity
+                style={[styles.settingRow, { borderBottomWidth: 0 }]}
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setAlarmModalVisible(true);
+                }}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="notifications-outline" size={19} color={Colors.primary} />
+                </View>
+                <View style={styles.rowTextCol}>
+                  <Text style={styles.rowTitle}>{t("notifications_alarms")}</Text>
+                  <Text style={styles.rowSubtitle}>{t("azan_reminders_updates")}</Text>
+                </View>
+                <View style={styles.outlineActionBtn}>
+                  <Text style={styles.outlineActionBtnText}>{t("manage")}</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            {/* Section: Data & Privacy */}
+            <Text style={styles.sectionHeaderLabelGold}>{t("data_offline")}</Text>
+            <View style={styles.settingsListCard}>
+              {/* 3. Download for Offline Use */}
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={handleOfflineDownload}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="cloud-download-outline" size={19} color={Colors.primary} />
+                </View>
+                <View style={styles.rowTextCol}>
+                  <Text style={styles.rowTitle}>{t("offline_download")}</Text>
+                  <Text style={styles.rowSubtitle}>{t("quran_duas_prayer_times")}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+              </TouchableOpacity>
+
+              {/* 4. Privacy & Data */}
+              <TouchableOpacity
+                style={[styles.settingRow, { borderBottomWidth: 0 }]}
+                onPress={handlePrivacyData}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="lock-closed-outline" size={19} color={Colors.primary} />
+                </View>
+                <View style={styles.rowTextCol}>
+                  <Text style={styles.rowTitle}>{t("privacy_data")}</Text>
+                  <Text style={styles.rowSubtitle}>{t("on_device_storage")}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Section: App Info */}
+            <Text style={styles.sectionHeaderLabel}>{t("app_label")}</Text>
+            <View style={styles.settingsListCard}>
+              {/* Check for Updates */}
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={handleCheckForUpdates}
+                disabled={checkingUpdate}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="refresh-outline" size={19} color={Colors.primary} />
+                </View>
+                <View style={styles.rowTextCol}>
+                  <Text style={styles.rowTitle}>{t("check_updates")}</Text>
+                  <Text style={styles.rowSubtitle}>
+                    {checkingUpdate ? t("loading") : `v${CURRENT_VERSION}`}
+                  </Text>
+                </View>
+                {checkingUpdate ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+                )}
+              </TouchableOpacity>
+
+              {/* 5. About App */}
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setAboutModalVisible(true);
+                }}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="help-circle-outline" size={19} color={Colors.primary} />
+                </View>
+                <View style={styles.rowTextCol}>
+                  <Text style={styles.rowTitle}>{t("about_app")}</Text>
+                  <Text style={styles.rowSubtitle}>v{CURRENT_VERSION}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+              </TouchableOpacity>
+
+              {/* 6. Onboarding Walkthrough */}
+              <TouchableOpacity
+                style={[styles.settingRow, { borderBottomWidth: 0 }]}
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push("/onboarding");
+                }}
+              >
+                <View style={styles.iconCircle}>
+                  <Ionicons name="sparkles-outline" size={19} color={Colors.primary} />
+                </View>
+                <View style={styles.rowTextCol}>
+                  <Text style={styles.rowTitle}>{t("onboarding_tour")}</Text>
+                  <Text style={styles.rowSubtitle}>{t("replay_walkthrough")}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {admin && (
+              <>
+                <Text style={styles.sectionHeaderLabel}>ACCOUNT</Text>
+                <View style={styles.settingsListCard}>
+                  <TouchableOpacity
+                    style={[styles.settingRow, { borderBottomWidth: 0 }]}
+                    onPress={handleAdminLogout}
+                  >
+                    <View style={styles.logoutIconCircle}>
+                      <Ionicons name="log-out-outline" size={19} color={Colors.error} />
+                    </View>
+                    <View style={styles.rowTextCol}>
+                      <Text style={styles.logoutRowTitle}>{t("logout")}</Text>
+                      <Text style={styles.rowSubtitle} numberOfLines={1}>
+                        {admin.email} ({admin.role === "super_admin" ? "Super Admin" : "Masjid Admin"})
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color={Colors.error} />
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+
+            <Text style={styles.versionFooter}>Salah Times {CURRENT_VERSION}</Text>
+          </>
         )}
 
         <View style={{ height: Math.max(insets.bottom, 16) + 90 }} />
@@ -802,22 +760,22 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: "Poppins_700Bold",
-    fontSize: 18,
-    color: "#1A2E1A",
+    fontSize: 19,
+    color: Colors.text,
   },
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
   },
 
-  /* Top Tab Switcher */
+  /* Top Tab Switcher (Matches Reference Warm Sand Segmented Track) */
   tabSwitchContainer: {
     flexDirection: "row",
-    backgroundColor: "#F0F4EC",
-    borderRadius: 24,
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: 14,
     padding: 4,
     marginHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   tabSwitchBtn: {
     flex: 1,
@@ -825,10 +783,12 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 20,
+    borderRadius: 11,
   },
   tabSwitchBtnActive: {
-    backgroundColor: Colors.primary,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
   tabSwitchText: {
     fontFamily: "Poppins_500Medium",
@@ -836,7 +796,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   tabSwitchTextActive: {
-    color: "#FFFFFF",
+    color: Colors.primary,
     fontFamily: "Poppins_600SemiBold",
   },
 
@@ -858,7 +818,7 @@ const styles = StyleSheet.create({
   monthHeaderText: {
     fontFamily: "Poppins_700Bold",
     fontSize: 15.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginHorizontal: 6,
   },
   thisMonthPill: {
@@ -867,9 +827,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 14,
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     borderWidth: 1,
-    borderColor: "#D2E8E8",
+    borderColor: "#CEE0D6",
   },
   thisMonthPillText: {
     fontFamily: "Poppins_600SemiBold",
@@ -904,11 +864,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
   },
   scorecardItemActive: {
     borderColor: Colors.primary,
-    backgroundColor: "#F4FAF9",
+    backgroundColor: "#F2F6F3",
   },
   scorecardIconWrap: {
     width: 36,
@@ -926,7 +886,7 @@ const styles = StyleSheet.create({
   scorecardLabel: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12,
-    color: "#1A2E1A",
+    color: "#1A221E",
     marginTop: -2,
   },
   scorecardSub: {
@@ -947,7 +907,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 16,
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderWidth: 1,
     borderColor: "#E2EBE5",
   },
@@ -971,7 +931,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 12,
   },
   detailCardHeader: {
@@ -983,7 +943,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -991,7 +951,7 @@ const styles = StyleSheet.create({
   detailCardTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   detailCardSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -1004,7 +964,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 10,
-    backgroundColor: "#F0F7F7",
+    backgroundColor: "#E8F1EC",
   },
   openFeatureBtnText: {
     fontFamily: "Poppins_600SemiBold",
@@ -1028,11 +988,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   dhikrBreakdownRow: {
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   dhikrRowInfo: {
     flexDirection: "row",
@@ -1043,7 +1003,7 @@ const styles = StyleSheet.create({
   dhikrRowTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 12.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     flex: 1,
     marginRight: 8,
   },
@@ -1058,6 +1018,22 @@ const styles = StyleSheet.create({
     backgroundColor: "#E2EBE5",
     overflow: "hidden",
   },
+  summaryProgressRow: {
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+    gap: 8,
+  },
+  summaryProgressTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  summaryValueText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 12,
+    color: Colors.primary,
+  },
   dhikrProgressBarFill: {
     height: 6,
     borderRadius: 3,
@@ -1066,11 +1042,11 @@ const styles = StyleSheet.create({
 
   /* Quran Progress */
   quranProgressBox: {
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   quranProgressBarBg: {
     height: 8,
@@ -1101,16 +1077,16 @@ const styles = StyleSheet.create({
   savedDuaMiniItem: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   savedDuaMiniTitle: {
     fontFamily: "Poppins_500Medium",
     fontSize: 12,
-    color: "#1A2E1A",
+    color: "#1A221E",
     flex: 1,
     marginRight: 6,
   },
@@ -1127,13 +1103,13 @@ const styles = StyleSheet.create({
   },
   fastingStatMiniBox: {
     flex: 1,
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 6,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   fastingStatMiniNum: {
     fontFamily: "Poppins_700Bold",
@@ -1167,11 +1143,11 @@ const styles = StyleSheet.create({
   privacyNoticeBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F4FAF9",
+    backgroundColor: "#F2F6F3",
     padding: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#D8EFEF",
+    borderColor: "#CEE0D6",
     marginBottom: 12,
   },
   privacyNoticeText: {
@@ -1182,13 +1158,86 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
 
+  /* Hero Banner Card (Deep Forest Green) */
+  heroBannerCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.primary,
+    borderRadius: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    marginBottom: 20,
+  },
+  heroBannerIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 13,
+  },
+  heroBannerTextCol: {
+    flex: 1,
+    marginRight: 8,
+  },
+  heroBannerKicker: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 10.5,
+    letterSpacing: 1.2,
+    color: Colors.accentLight,
+    marginBottom: 1,
+  },
+  heroBannerTitle: {
+    fontFamily: "Poppins_700Bold",
+    fontSize: 16.5,
+    color: "#FFFFFF",
+    lineHeight: 22,
+  },
+  heroBannerEditRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  heroBannerEditPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.16)",
+  },
+  heroBannerEditText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
+    color: "#FFFFFF",
+  },
+
+  /* Section Headers */
+  sectionHeaderLabel: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: Colors.textSecondary,
+    marginLeft: 4,
+    marginBottom: 8,
+    marginTop: 4,
+  },
+  sectionHeaderLabelGold: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11,
+    letterSpacing: 1.2,
+    color: Colors.accentMuted,
+    marginLeft: 4,
+    marginBottom: 8,
+    marginTop: 4,
+  },
+
   /* Settings List Card */
   settingsListCard: {
     backgroundColor: "#FFFFFF",
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
-    paddingHorizontal: 16,
+    borderColor: Colors.border,
+    paddingHorizontal: 14,
     marginBottom: 16,
   },
   settingRow: {
@@ -1196,29 +1245,115 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F6F1",
+    borderBottomColor: Colors.borderLight,
+  },
+  settingRowColumn: {
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+    gap: 12,
+  },
+  settingRowInnerTop: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  langSegmentTrack: {
+    flexDirection: "row",
+    backgroundColor: Colors.surfaceAlt,
+    borderRadius: 12,
+    padding: 3,
+  },
+  langSegmentBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 9,
+  },
+  langSegmentBtnActive: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  langSegmentText: {
+    fontFamily: "Poppins_500Medium",
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  langSegmentTextActive: {
+    fontFamily: "Poppins_600SemiBold",
+    color: Colors.primary,
   },
   iconCircle: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: "#F0FDF4",
+    borderRadius: 10,
+    backgroundColor: Colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 14,
+    marginRight: 13,
+  },
+  logoutIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "rgba(185, 56, 44, 0.10)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 13,
+  },
+  logoutRowTitle: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+    color: Colors.error,
   },
   rowTextCol: {
     flex: 1,
+    marginRight: 8,
   },
   rowTitle: {
-    fontFamily: "Poppins_500Medium",
-    fontSize: 14.5,
-    color: "#1A2E1A",
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 14,
+    color: Colors.text,
   },
   rowSubtitle: {
     fontFamily: "Poppins_400Regular",
     fontSize: 12,
     color: Colors.textSecondary,
     marginTop: 1,
+  },
+  valuePill: {
+    backgroundColor: Colors.surfaceAlt,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginRight: 6,
+    maxWidth: 120,
+  },
+  valuePillText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+  },
+  outlineActionBtn: {
+    borderWidth: 1.2,
+    borderColor: Colors.primary,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: "#FFFFFF",
+  },
+  outlineActionBtnText: {
+    fontFamily: "Poppins_600SemiBold",
+    fontSize: 12,
+    color: Colors.primary,
+  },
+  versionFooter: {
+    fontFamily: "Poppins_400Regular",
+    fontSize: 12,
+    color: Colors.textMuted,
+    textAlign: "center",
+    marginTop: 4,
+    marginBottom: 12,
   },
 });

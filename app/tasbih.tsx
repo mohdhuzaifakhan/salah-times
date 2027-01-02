@@ -278,7 +278,7 @@ export default function TasbihScreen() {
         >
           <View style={styles.dhikrCardTopRow}>
             <View style={styles.categoryBadge}>
-              <Ionicons name="sparkles" size={12} color="#0D7377" />
+              <Ionicons name="sparkles" size={12} color="#0F523E" />
               <Text style={styles.categoryBadgeText}>
                 {TASBIH_CATEGORIES.find((c) => c.id === selectedTasbih.category)?.label || "Dhikr"}
               </Text>
@@ -286,7 +286,7 @@ export default function TasbihScreen() {
 
             <View style={styles.switchPill}>
               <Text style={styles.switchPillText}>Select Dhikr</Text>
-              <Ionicons name="chevron-down" size={14} color="#0D7377" />
+              <Ionicons name="chevron-down" size={14} color="#0F523E" />
             </View>
           </View>
 
@@ -311,15 +311,15 @@ export default function TasbihScreen() {
             onPress={() => setShowTargetModal(true)}
             activeOpacity={0.8}
           >
-            <Ionicons name="flag-outline" size={14} color="#0D7377" />
+            <Ionicons name="flag-outline" size={14} color="#0F523E" />
             <Text style={styles.targetPillText}>
               Target: <Text style={styles.targetPillVal}>{target > 0 ? target : "∞ Free"}</Text>
             </Text>
-            <Ionicons name="chevron-down" size={12} color="#0D7377" />
+            <Ionicons name="chevron-down" size={12} color="#0F523E" />
           </TouchableOpacity>
 
           <View style={styles.lapBadge}>
-            <Ionicons name="repeat" size={14} color="#0D7377" />
+            <Ionicons name="repeat" size={14} color="#0F523E" />
             <Text style={styles.lapBadgeText}>
               Lap / Round: <Text style={styles.lapBadgeVal}>{laps}</Text>
             </Text>
@@ -336,9 +336,9 @@ export default function TasbihScreen() {
             <Svg width={280} height={280} viewBox="0 0 280 280">
               <Defs>
                 <LinearGradient id="beadActiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <Stop offset="0%" stopColor="#14A3A8" />
-                  <Stop offset="50%" stopColor="#0D7377" />
-                  <Stop offset="100%" stopColor="#095456" />
+                  <Stop offset="0%" stopColor="#186B52" />
+                  <Stop offset="50%" stopColor="#0F523E" />
+                  <Stop offset="100%" stopColor="#093A2B" />
                 </LinearGradient>
                 <LinearGradient id="beadInactiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <Stop offset="0%" stopColor="#F8FAF9" />
@@ -371,7 +371,7 @@ export default function TasbihScreen() {
                     cy={bead.by}
                     r={8}
                     fill={bead.isCompleted ? "url(#beadActiveGrad)" : "url(#beadInactiveGrad)"}
-                    stroke={bead.isCompleted ? "#095456" : "#CBD5E1"}
+                    stroke={bead.isCompleted ? "#093A2B" : "#CBD5E1"}
                     strokeWidth={0.8}
                   />
                   <Circle
@@ -421,7 +421,7 @@ export default function TasbihScreen() {
             activeOpacity={0.75}
             accessibilityLabel="Undo one count"
           >
-            <Ionicons name="remove" size={24} color="#0D7377" />
+            <Ionicons name="remove" size={24} color="#0F523E" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -430,7 +430,7 @@ export default function TasbihScreen() {
             activeOpacity={0.75}
             accessibilityLabel="Reset current tasbih"
           >
-            <Ionicons name="refresh" size={22} color="#0D7377" />
+            <Ionicons name="refresh" size={22} color="#0F523E" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -449,7 +449,7 @@ export default function TasbihScreen() {
           onPress={() => setShowVirtueModal(true)}
           activeOpacity={0.8}
         >
-          <Ionicons name="information-circle-outline" size={18} color="#0D7377" />
+          <Ionicons name="information-circle-outline" size={18} color="#0F523E" />
           <Text style={styles.virtueSnippetText} numberOfLines={2}>
             <Text style={{ fontFamily: "Poppins_600SemiBold" }}>Hadith Virtue: </Text>
             {selectedTasbih.virtue}
@@ -542,7 +542,7 @@ export default function TasbihScreen() {
                         <Ionicons
                           name={isSelected ? "checkmark-circle" : "ellipse-outline"}
                           size={20}
-                          color={isSelected ? "#0D7377" : "#94A3B8"}
+                          color={isSelected ? "#0F523E" : "#94A3B8"}
                         />
                       </View>
                       <View style={{ flex: 1 }}>
@@ -668,7 +668,7 @@ export default function TasbihScreen() {
               {/* Hadith Virtue */}
               <View style={styles.virtueHadithBox}>
                 <View style={styles.hadithHeaderRow}>
-                  <Ionicons name="bookmark" size={16} color="#0D7377" />
+                  <Ionicons name="bookmark" size={16} color="#0F523E" />
                   <Text style={styles.hadithHeaderTitle}>Hadith Reference & Virtue</Text>
                 </View>
                 <Text style={styles.hadithBodyText}>{selectedTasbih.virtue}</Text>
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 17,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   headerSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -751,7 +751,7 @@ const styles = StyleSheet.create({
   categoryBadgeText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   switchPill: {
     flexDirection: "row",
@@ -767,11 +767,11 @@ const styles = StyleSheet.create({
   switchPillText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 11.5,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   arabicMainText: {
     fontSize: 22,
-    color: "#0D7377",
+    color: "#0F523E",
     textAlign: "center",
     lineHeight: 34,
     marginVertical: 4,
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
   transliterationText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
     textAlign: "center",
   },
   meaningText: {
@@ -816,7 +816,7 @@ const styles = StyleSheet.create({
   },
   targetPillVal: {
     fontFamily: "Poppins_700Bold",
-    color: "#0D7377",
+    color: "#0F523E",
   },
   lapBadge: {
     flexDirection: "row",
@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
   },
   lapBadgeVal: {
     fontFamily: "Poppins_700Bold",
-    color: "#0D7377",
+    color: "#0F523E",
   },
   // Ring Section
   ringSection: {
@@ -860,13 +860,13 @@ const styles = StyleSheet.create({
   largeCountNumber: {
     fontFamily: "Poppins_700Bold",
     fontSize: 50,
-    color: "#1A2E1A",
+    color: "#1A221E",
     lineHeight: 58,
   },
   ringDhikrLabel: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#0D7377",
+    color: "#0F523E",
     marginTop: -2,
     maxWidth: 160,
     textAlign: "center",
@@ -886,7 +886,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginVertical: 12,
   },
   statBox: {
@@ -902,7 +902,7 @@ const styles = StyleSheet.create({
   statValueBold: {
     fontFamily: "Poppins_700Bold",
     fontSize: 18,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   statDivider: {
     width: 1,
@@ -921,7 +921,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
@@ -931,7 +931,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
@@ -941,7 +941,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -988,7 +988,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   modalSubtitle: {
     fontFamily: "Poppins_400Regular",
@@ -1015,13 +1015,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     alignItems: "center",
     justifyContent: "center",
     height: 38,
   },
   catChipActive: {
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
   },
   catChipText: {
     fontFamily: "Poppins_500Medium",
@@ -1071,7 +1071,7 @@ const styles = StyleSheet.create({
   tasbihItemName: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     lineHeight: 19,
     includeFontPadding: false,
   },
@@ -1086,7 +1086,7 @@ const styles = StyleSheet.create({
   tasbihItemMeaning: {
     fontFamily: "Poppins_400Regular",
     fontSize: 11,
-    color: "#8A998A",
+    color: "#8C8F85",
     fontStyle: "italic",
     lineHeight: 16,
     includeFontPadding: false,
@@ -1094,7 +1094,7 @@ const styles = StyleSheet.create({
   },
   tasbihItemArabicPreview: {
     fontSize: 16,
-    color: "#0D7377",
+    color: "#0F523E",
     fontFamily: Platform.OS === "ios" ? "GeezaPro-Bold" : "sans-serif-medium",
     maxWidth: 100,
     textAlign: "right",
@@ -1111,7 +1111,7 @@ const styles = StyleSheet.create({
   dialogTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
     textAlign: "center",
   },
   dialogSubtitle: {
@@ -1131,18 +1131,18 @@ const styles = StyleSheet.create({
   targetOptionBox: {
     paddingVertical: 12,
     paddingHorizontal: 20,
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     borderRadius: 12,
     minWidth: "44%",
     alignItems: "center",
   },
   targetOptionBoxActive: {
-    backgroundColor: "#0D7377",
+    backgroundColor: "#0F523E",
   },
   targetOptionText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   targetOptionTextActive: {
     color: "#FFFFFF",
@@ -1159,7 +1159,7 @@ const styles = StyleSheet.create({
   },
   virtueArabicText: {
     fontSize: 22,
-    color: "#0D7377",
+    color: "#0F523E",
     textAlign: "center",
     lineHeight: 36,
     fontFamily: Platform.OS === "ios" ? "GeezaPro-Bold" : "sans-serif-medium",
@@ -1177,12 +1177,12 @@ const styles = StyleSheet.create({
   virtueSectionBody: {
     fontFamily: "Poppins_500Medium",
     fontSize: 13.5,
-    color: "#1A2E1A",
+    color: "#1A221E",
     lineHeight: 20,
   },
   virtueUrduBody: {
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
     lineHeight: 22,
     textAlign: "right",
   },
@@ -1201,7 +1201,7 @@ const styles = StyleSheet.create({
   hadithHeaderTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 13,
-    color: "#0D7377",
+    color: "#0F523E",
   },
   hadithBodyText: {
     fontFamily: "Poppins_400Regular",

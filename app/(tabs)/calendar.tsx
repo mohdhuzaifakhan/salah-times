@@ -340,7 +340,7 @@ export default function IslamicCalendarScreen() {
 
                 {(isMonday || isThursday) && (
                   <View style={[styles.badgePill, styles.badgeSunnahFast]}>
-                    <Ionicons name="heart" size={13} color="#0D7377" style={{ marginRight: 4 }} />
+                    <Ionicons name="heart" size={13} color="#0F523E" style={{ marginRight: 4 }} />
                     <Text style={styles.badgeTextTeal}>
                       {isMonday ? "Monday Sunnah Fast" : "Thursday Sunnah Fast"}
                     </Text>
@@ -349,7 +349,7 @@ export default function IslamicCalendarScreen() {
 
                 {isSacredMonth && (
                   <View style={[styles.badgePill, styles.badgeSacredMonth]}>
-                    <Ionicons name="shield-checkmark" size={13} color="#D4A843" style={{ marginRight: 4 }} />
+                    <Ionicons name="shield-checkmark" size={13} color="#C49B45" style={{ marginRight: 4 }} />
                     <Text style={styles.badgeTextGold}>Sacred Month (الشهر الحرام)</Text>
                   </View>
                 )}
@@ -373,13 +373,13 @@ export default function IslamicCalendarScreen() {
                   }}
                 >
                   <View style={styles.eventBannerLeft}>
-                    <Ionicons name="sparkles" size={20} color="#D4A843" style={{ marginRight: 10 }} />
+                    <Ionicons name="sparkles" size={20} color="#C49B45" style={{ marginRight: 10 }} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.eventBannerTitle}>Special Occasion: {eventOnSelectedDay.title}</Text>
                       <Text style={styles.eventBannerDesc}>{eventOnSelectedDay.description}</Text>
                     </View>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color="#D4A843" />
+                  <Ionicons name="chevron-forward" size={18} color="#C49B45" />
                 </TouchableOpacity>
               )}
 
@@ -427,9 +427,9 @@ export default function IslamicCalendarScreen() {
                 {eidCountdown?.fitr !== null && (
                   <View style={styles.countdownItem}>
                     <View style={[styles.countdownIconWrap, { backgroundColor: "#FFF8E7" }]}>
-                      <Ionicons name="sunny" size={20} color="#D4A843" />
+                      <Ionicons name="sunny" size={20} color="#C49B45" />
                     </View>
-                    <Text style={[styles.countdownNumber, { color: "#D4A843" }]}>
+                    <Text style={[styles.countdownNumber, { color: "#C49B45" }]}>
                       {eidCountdown.fitr! > 0 ? eidCountdown.fitr : 0}
                     </Text>
                     <Text style={styles.countdownUnit}>Days</Text>
@@ -439,7 +439,7 @@ export default function IslamicCalendarScreen() {
 
                 {eidCountdown?.adha !== null && (
                   <View style={styles.countdownItem}>
-                    <View style={[styles.countdownIconWrap, { backgroundColor: "#EAF4F4" }]}>
+                    <View style={[styles.countdownIconWrap, { backgroundColor: "#E8F1EC" }]}>
                       <Ionicons name="gift" size={20} color={Colors.primary} />
                     </View>
                     <Text style={styles.countdownNumber}>
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
   /* Segmented Tab Switcher */
   tabSwitchContainer: {
     flexDirection: "row",
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     borderRadius: 24,
     padding: 4,
     marginBottom: 16,
@@ -641,7 +641,7 @@ const styles = StyleSheet.create({
   monthHeaderText: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   monthHijriSubtext: {
     fontFamily: "Poppins_500Medium",
@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 14,
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     borderWidth: 1,
     borderColor: "#D2E9E9",
   },
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 8,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 16,
   },
   calendarCell: {
@@ -712,7 +712,7 @@ const styles = StyleSheet.create({
   dateCircleToday: {
     borderWidth: 1.5,
     borderColor: Colors.primary,
-    backgroundColor: "#F4FAF9",
+    backgroundColor: "#F2F6F3",
   },
   dateCircleSelected: {
     backgroundColor: Colors.primary,
@@ -720,7 +720,7 @@ const styles = StyleSheet.create({
   gregorianDayText: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   fridayDayText: {
     color: Colors.primary,
@@ -728,7 +728,7 @@ const styles = StyleSheet.create({
   hijriDayText: {
     fontFamily: "Poppins_400Regular",
     fontSize: 9.5,
-    color: "#8A998A",
+    color: "#8C8F85",
     marginTop: -2,
   },
   notCurrentMonthText: {
@@ -772,7 +772,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 14,
   },
   dateCardHeader: {
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#F0F4EC",
+    borderBottomColor: "#EDE7D9",
   },
   dateCardIconWrap: {
     width: 44,
@@ -794,7 +794,7 @@ const styles = StyleSheet.create({
   selectedDateHijri: {
     fontFamily: "Poppins_700Bold",
     fontSize: 16,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   selectedDateHijriArabic: {
     fontFamily: "Poppins_500Medium",
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#27AE60",
   },
   badgeSunnahFast: {
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     borderWidth: 1,
     borderColor: "#CBE8E8",
   },
@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
     borderColor: "#F4E09E",
   },
   badgeRamadan: {
-    backgroundColor: "#095456",
+    backgroundColor: "#093A2B",
   },
   badgeTextWhite: {
     fontFamily: "Poppins_600SemiBold",
@@ -893,12 +893,12 @@ const styles = StyleSheet.create({
   guidanceBox: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#F4FAF9",
+    backgroundColor: "#F2F6F3",
     borderRadius: 12,
     padding: 12,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "#D8EFEF",
+    borderColor: "#CEE0D6",
   },
   guidanceTitle: {
     fontFamily: "Poppins_600SemiBold",
@@ -919,7 +919,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 16,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 14,
   },
   countdownCardHeader: {
@@ -930,7 +930,7 @@ const styles = StyleSheet.create({
   countdownCardTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   countdownGrid: {
     flexDirection: "row",
@@ -939,19 +939,19 @@ const styles = StyleSheet.create({
   },
   countdownItem: {
     flex: 1,
-    backgroundColor: "#FAFBF8",
+    backgroundColor: "#F6F2E9",
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 6,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#EEF2E8",
+    borderColor: "#EFEBE1",
   },
   countdownIconWrap: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 6,
@@ -981,7 +981,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     marginBottom: 14,
   },
   infoCardHeader: {
@@ -992,7 +992,7 @@ const styles = StyleSheet.create({
   infoCardTitle: {
     fontFamily: "Poppins_600SemiBold",
     fontSize: 13,
-    color: "#1A2E1A",
+    color: "#1A221E",
   },
   infoCardBody: {
     fontFamily: "Poppins_400Regular",
@@ -1008,13 +1008,13 @@ const styles = StyleSheet.create({
   eventsHeaderBanner: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
     marginBottom: 4,
     borderWidth: 1,
-    borderColor: "#D2E8E8",
+    borderColor: "#CEE0D6",
   },
   eventsHeaderBannerText: {
     fontFamily: "Poppins_600SemiBold",
@@ -1028,14 +1028,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#EAEFE8",
+    borderColor: "#E6E0D3",
     alignItems: "center",
   },
   eventIconWrap: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "#EAF4F4",
+    backgroundColor: "#E8F1EC",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 12,
@@ -1049,12 +1049,12 @@ const styles = StyleSheet.create({
   eventTitle: {
     fontFamily: "Poppins_700Bold",
     fontSize: 14,
-    color: "#1A2E1A",
+    color: "#1A221E",
     flex: 1,
     marginRight: 6,
   },
   countdownBadge: {
-    backgroundColor: "#F0F4EC",
+    backgroundColor: "#EDE7D9",
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
